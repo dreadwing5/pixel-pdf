@@ -39,8 +39,6 @@ And the rest:
 - **Two themes:** Dusk is light, Lo-fi is dark.
 - Forms, links, thumbnails, two pages, rotate, print. F1 lists all shortcuts.
 
-And there is a cat. It sits above your books, and works on its laptop while your AI thinks.
-
 ![The shelf in the Dusk theme, with the cat](docs/shelf.png)
 
 ## Install

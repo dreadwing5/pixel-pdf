@@ -10,12 +10,21 @@ A small PDF reader for Linux. Read, annotate and fill in PDFs, see how much of a
 
 ## Install
 
-You need the .NET 10 SDK with Native AOT (`dotnet-sdk-aot-10.0` on Ubuntu), GTK 4.14 and libadwaita 1.5.
+On Ubuntu 24.04 or later, download the `.deb` from the [releases](https://github.com/dreadwing5/pixel-pdf/releases) and install it from its folder:
+
+```
+sudo apt install ./pixel-pdf_1.0.0_amd64.deb   # remove it with: sudo apt remove pixel-pdf
+```
+
+Or build it yourself. You need the .NET 10 SDK with Native AOT (`dotnet-sdk-aot-10.0` on Ubuntu), GTK 4.14 and libadwaita 1.5.
 
 ```
 ./install.sh            # builds it and installs into your home folder; no password needed
 ./install.sh --remove   # takes the program away, keeps your books' progress
+./package.sh            # builds the package into dist/
 ```
+
+Use one or the other: a version in the home folder is started before the package. Progress and settings are the same for both.
 
 It adds Pixel PDF to the app menu and to "Open with", and `pixel-pdf file.pdf` to the terminal. Your default PDF app stays as it is; to change it, run `xdg-mime default dev.dreadwing5.PixelPdf.desktop application/pdf`.
 

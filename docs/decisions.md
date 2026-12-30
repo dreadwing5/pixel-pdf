@@ -2,6 +2,16 @@
 
 What was chosen, why, what it costs, and when to look at it again. Newest first.
 
+## 2026-12-30: A .deb package for releases
+
+**Decision.** `package.sh` builds a `.deb`, which goes into a GitHub release. `install.sh` stays for installing from the code.
+
+**Why.** The owner wanted a package and a release "rather than just a script", and uses Ubuntu. A `.deb` uses the system's GTK, brings its own menu entry, and is removed like any other program. A Flatpak would bring a second GTK and could not start `ssh`, `claude` or `codex` without leaving its sandbox.
+
+**Trade-off.** Only for Ubuntu 24.04, Debian 13 and later. Installing needs a password, and there are no automatic updates.
+
+**Revisit when** someone wants it on another kind of Linux.
+
 ## 2026-12-30: The reader chooses who answers
 
 **Decision.** Five helpers behind one small class, `Helper`: Ollama on the laptop, any local server with an OpenAI-style address, and the commands of Claude Code, Codex and Antigravity. Only the first two study pages in the background.

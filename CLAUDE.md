@@ -36,6 +36,10 @@ A native Linux PDF reader in C# (.NET 10 Native AOT, GTK 4 and libadwaita throug
 - `Adw.Module.Initialize()` runs before any static GTK object is made.
 - A model's words are never trusted blindly: page numbers must exist, and a "book's answer" must be printed in the key.
 
+## Make a release
+
+Raise `Version` in `Directory.Build.props`, run `./package.sh`, try the package, and only with the owner's approval tag `v<version>` and add the `.deb` to a GitHub release.
+
 ## Check a change
 
 1. `dotnet csharpier format src tests` (once: `dotnet tool restore`).

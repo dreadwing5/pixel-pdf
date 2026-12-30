@@ -1,0 +1,17 @@
+Pixel PDF: Copyright 2026 dreadwing5. No licence has been chosen for it yet.
+
+It contains the work of others:
+
+PDFium, Apache License 2.0, https://pdfium.googlesource.com/pdfium/
+RapidOcrNet, Apache License 2.0, https://github.com/BobLd/RapidOcrNet
+PaddleOCR models, Apache License 2.0, https://github.com/PaddlePaddle/PaddleOCR
+ONNX Runtime, MIT License, https://onnxruntime.ai
+SkiaSharp, MIT License, https://github.com/mono/SkiaSharp
+Clipper2, Boost Software License 1.0, https://github.com/AngusJohnson/Clipper2
+GirCore, MIT License, https://github.com/gircore/gir.core
+.NET runtime, MIT License, https://github.com/dotnet/runtime
+pixelarticons, MIT License, https://github.com/halfmage/pixelarticons
+Fonts: see /usr/lib/pixel-pdf/Assets/fonts/LICENSE.txt
+
+The licences that ask for it are in the folder licences beside this file.
+The Apache License 2.0 is in /usr/share/common-licenses/Apache-2.0.

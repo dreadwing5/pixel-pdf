@@ -10,7 +10,7 @@ This is a personal project made for fun, so I may be slow to answer, and I may s
 - **Try it on another Linux.** It is only tested on Ubuntu 24.04.
 - **Read the code** and say what is wrong or too complicated.
 - **Try another AI.** Antigravity has not been seen answering yet, and only a few local models were tried.
-- **Things it cannot do yet:** read handwriting, recognise scans in alphabets other than Latin, run on ARM.
+- **Things it cannot do yet:** search handwriting, recognise scans in alphabets other than Latin, run on ARM.
 
 ## Report a bug
 
@@ -54,6 +54,7 @@ No AI is needed for most of the code. To work on questions and answers, [connect
 | Recognising scanned pages | `src/PixelPdf/Scans` |
 | Finding, questions, the contents, the answer key | `src/PixelPdf/Ask` |
 | An AI that can answer | `src/PixelPdf/Ask/Helpers`, one small class for each |
+| What an AI may look up, such as the web | `src/PixelPdf/Ask/Tools` |
 | Windows, buttons, the settings | `src/PixelPdf/Ui` |
 | The cat and the scenes | `src/PixelPdf/Ui/Pixel` |
 

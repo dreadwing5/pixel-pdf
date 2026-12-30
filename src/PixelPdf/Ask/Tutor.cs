@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using PixelPdf.Ask.Helpers;
+using PixelPdf.Ask.Tools;
+using PixelPdf.Data;
 using PixelPdf.Pdf;
 
 namespace PixelPdf.Ask;
@@ -24,7 +26,12 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
         FirstPageLetters = 2800,
         OtherPageLetters = 1500,
         MostAnnotationLetters = 1800,
-        WordTokens = 60;
+        WordTokens = 60,
+        OpeningPages = 3,
+        LookedAtForOpening = 15,
+        FewestLettersOfOpening = 80,
+        ContentsLetters = 700,
+        ContentsLettersOfAll = 2200;
     const double SameRow = 8;
 
     [GeneratedRegex(@"\b(?:pages?|pp?\.)\s*(\d{1,4}|[ivxl]{1,7})\b", RegexOptions.IgnoreCase)]
@@ -36,11 +43,11 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
     [GeneratedRegex(@"\b(figure|table|exercise|example|listing|box|diagram|map|chart|problem|theorem)\s*(\d{1,3}(?:[.\-]\d{1,3})*)", RegexOptions.IgnoreCase)]
     private static partial Regex NamedThing();
 
-    [GeneratedRegex(@"\b(this|here|current)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(this|the current|the open|my current) page\b", RegexOptions.IgnoreCase)]
     private static partial Regex ThisPage();
 
     [GeneratedRegex(
-        @"\b(my|mine|i|me)\b.*\b(annotations?|notes?|answer\w*|highlight\w*|underlin\w*|marks?|marked|write|wrote|written|cho[so]\w*|picked|mistakes?|right|wrong|correct\w*)\b",
+        @"\b(my|mine|i)\b.*\b(annotations?|notes?|answer\w*|highlight\w*|underlin\w*|marks?|marked|write|wrote|written|cho[so]\w*|picked|mistakes?|right|wrong|correct\w*)\b",
         RegexOptions.IgnoreCase
     )]
     private static partial Regex AboutMyWork();
@@ -54,11 +61,8 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
     [GeneratedRegex(@"^\s*(\d{1,2}\.\d{1,2})\b", RegexOptions.Multiline)]
     private static partial Regex Step();
 
-    [GeneratedRegex(@"\b(why|how|explain)\b", RegexOptions.IgnoreCase)]
-    private static partial Regex Reasons();
-
     string Rules => $"""
-        You are a study helper for the document "{title}". Answer from the pages supplied and the attached page image first. End every sentence or bullet that uses a page with that page exactly as it is headed, like [p. 123]. Every answer from the pages has at least one. Name pages in no other way.
+        You are a study helper for the document "{title}". You get the pages of it that fit the question best, wherever they are, and its contents. Answer from them and the attached page image first. End every sentence or bullet that uses a page with that page exactly as it is headed, like [p. 123]. Every answer from the pages has at least one. Name pages in no other way.
         If the pages do not answer the question, say so in one short sentence without a heading, then answer from general knowledge under the heading "From general knowledge:", without page numbers. Never invent page numbers or quotes.
         Be direct and practical. Use short bullets when listing. Do not think aloud. Values read off a chart are estimates: say "about".
         """;
@@ -68,17 +72,11 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
     static string FromTheKey(string page) =>
         $"\n[p. {page}] holds the book's own answers. Give the answers the reader asks for word for word as they are printed there under the same exercise number, as a short list without an introduction. End with [p. {page}] and name no other page. If they are not there, say so first and then answer by yourself.";
 
-    /// <summary>Tells each step through say, the pages used through pages, and the answer piece by piece through write.</summary>
-    public async Task Answer(
-        string question,
-        int current,
-        Selection? selected,
-        Turn? before,
-        Action<string> say,
-        Action<List<int>> pages,
-        Action<string> write,
-        CancellationToken stop
-    )
+    /// <summary>
+    /// Answers from the whole document, or from what the reader selected. The open page counts only when the question names it.
+    /// Tells each step through say, and the answer piece by piece through write.
+    /// </summary>
+    public async Task Answer(string question, int current, Selection? selected, Turn? before, Action<string> say, Action<string> write, CancellationToken stop)
     {
         var helper = Choice.ForQuestions;
         say($"Connecting to {helper.Name}…");
@@ -89,11 +87,15 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
             say("Finding the right pages…");
             var mine = AboutMyWork().IsMatch(question);
             var picked = selected is not null ? [selected.Page] : Named(question, current);
-            if (picked.Count == 0)
+            var checks = mine && Judging().IsMatch(question);
+            // NOTE: "check my answers" is asked by someone who has just written them on the open page.
+            if (picked.Count == 0 && checks && doc.Marks[current] is { Count: > 0 })
+                picked = [current];
+            var general = picked.Count == 0 && before is null && Ranking.AreGeneral(question);
+            if (picked.Count == 0 && !general)
                 picked = await Matching(helper, question, mine, before, stop);
             if (picked.Count == 0)
-                picked = [current];
-            var checks = mine && Judging().IsMatch(question) && !Reasons().IsMatch(question);
+                picked = Opening(OpeningPages * (helper.Room > 1 ? 2 : 1));
             var step =
                 NamedThing().Match(question) is { Success: true } m ? m.Groups[2].Value
                 : selected?.Part is { } part ? StepAt((await doc.Look(picked[0])).Text, part)
@@ -101,27 +103,35 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
             var key = checks || (!mine && AboutTheAnswer().IsMatch(question)) ? insight.KeyTo(picked[0], step) : null;
             if (key is { } k)
                 picked = [picked[0], k.Page, .. picked.Skip(1).Where(n => n != k.Page).Take(MaxPages - 2)];
-            pages(picked);
-            say(
-                key is null ? "Reading…"
-                : checks ? "Comparing your answers with the book's…"
-                : "Looking in the answer key…"
-            );
+            say(key is null ? "Reading…" : "Looking in the answer key…");
             var (text, used) = await Context(picked, mine, key, helper.Room);
             if (checks && key is { } from)
             {
-                var all = await Checker.Compare(helper, question, Printed(picked[0], 0), Annotations(picked[0]), Key(from), stop);
+                var marks = doc.Marks[picked[0]] ?? [];
+                var read = await Handwriting.Read(helper, marks, (await doc.Look(picked[0])).Text, say, stop);
+                say("Comparing your answers with the book's…");
+                var all = await Checker.Compare(helper, question, Printed(picked[0], 0), Annotations(read), Key(from), stop);
                 if (all.Count > 0)
                 {
-                    write(Checker.Tell(all, doc.Labels[picked[0]], doc.Labels[from.Page]));
+                    var (yours, books) = (doc.Labels[picked[0]], doc.Labels[from.Page]);
+                    write(Checker.Tell(all, yours, books, read.Count < marks.Count || read.Except(marks).Any()));
+                    if (Checker.Mistakes(all) is { Count: > 0 } wrong)
+                        await foreach (var piece in Checker.Explain(helper, wrong, text, yours, books, await picture(picked[0], null), stop))
+                            write(piece);
                     return;
                 }
             }
+            if (selected is null && Contents((general ? ContentsLettersOfAll : ContentsLetters) * helper.Room) is { Length: > 0 } contents)
+                text = $"### The contents of the whole document\n{contents}\n\n{text}";
             var image = await picture(picked[0], selected?.Part);
             var ask = new StringBuilder(text).Append(
                 $"\n\nThe attached image is {(selected?.Part is null ? "" : "a close-up of the part the reader marked on ")}[{used[0]}]."
             );
             var rules = Rules + (mine ? MyWork : "") + (key is { } at && !checks ? FromTheKey(doc.Labels[at.Page]) : "");
+            // NOTE: the answer key and the reader's own work are in the book, so there is nothing to look up.
+            var web = Store.Settings.SearchWeb && helper.Web != WebAccess.None && key is null && !mine ? new WebTools(say) : null;
+            if (web is not null)
+                rules += WebTools.Rules(helper.Web);
             if (selected is not null)
             {
                 rules +=
@@ -138,9 +148,11 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
                 messages.Add(new("assistant", Cut(before.Answer, MaxEarlier)));
             }
             messages.Add(new("user", ask.Append($"\n\nQuestion: {question}").ToString(), image));
-            await foreach (var piece in helper.Stream(messages, AnswerTokens, stop))
+            await foreach (var piece in helper.Stream(messages, AnswerTokens, stop, web))
                 if (piece != "")
                     write(piece);
+            if (web?.Sources() is { Length: > 0 } sources)
+                write(sources);
         });
     }
 
@@ -171,6 +183,25 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
         if (ThisPage().IsMatch(question) && (found.Count == 0 || found.Contains(current)))
             found.Insert(0, current);
         return [.. found.Distinct().Take(MaxPages - 1)];
+    }
+
+    /// <summary>The first pages that say something, for questions about the document as a whole.</summary>
+    List<int> Opening(int most)
+    {
+        var first = Enumerable
+            .Range(0, Math.Min(doc.Count, LookedAtForOpening))
+            .Where(n => (doc.Text[n] ?? "").Length >= FewestLettersOfOpening)
+            .Take(most)
+            .ToList();
+        return first.Count > 0 ? first : [0];
+    }
+
+    /// <summary>The chapters and what is inside them, each with its page, as far as there is room. Chapters come before what is inside them.</summary>
+    string Contents(int most)
+    {
+        string Line(Chapter c, string indent) => $"{indent}{c.Title} [p. {doc.Labels[c.Page]}]\n";
+        var whole = string.Concat(insight.Chapters.Select(c => Line(c, "") + string.Concat(c.Inside.Select(i => Line(i, "  ")))));
+        return whole.Length <= most ? whole.TrimEnd() : Cut(string.Concat(insight.Chapters.Select(c => Line(c, ""))), most).TrimEnd();
     }
 
     async Task<List<int>> Matching(Helper helper, string question, bool mine, Turn? before, CancellationToken stop)
@@ -220,7 +251,7 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
                     b.AppendLine(Cut($"Picture on the page, {v.Kind}: {v.Description} {v.ReadableValues}", 500));
             }
             await doc.Look(n);
-            if (mine && Annotations(n) is { Length: > 0 } marks)
+            if (mine && Annotations(doc.Marks[n] ?? []) is { Length: > 0 } marks)
                 b.AppendLine($"The reader's annotations on this page: {marks}");
             var isKey = key?.Page == n;
             if (isKey)
@@ -239,7 +270,7 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
     string Key((int Page, int At) from) =>
         Cut($"{Printed(from.Page, from.At)}\n{(from.Page + 1 < doc.Count ? Printed(from.Page + 1, 0) : "")}", FirstPageLetters);
 
-    string Annotations(int n) => Cut(string.Join("; ", AsRead(doc.Marks[n] ?? []).Select(Describe).Where(d => d != "")), MostAnnotationLetters);
+    static string Annotations(IEnumerable<Mark> marks) => Cut(string.Join("; ", AsRead(marks).Select(Describe).Where(d => d != "")), MostAnnotationLetters);
 
     /// <summary>Annotations row by row, each row from left to right.</summary>
     public static List<Mark> AsRead(IEnumerable<Mark> marks)

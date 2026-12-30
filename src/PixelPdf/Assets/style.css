@@ -56,6 +56,8 @@ button.stroke.on > box { background: @bar; }
 .glass entry, .card entry { min-height: 44px; padding: 0 6px; background: none; box-shadow: none; outline: none; border: none; color: @ink; font-size: 16px; }
 .glass button.icon { min-width: 36px; min-height: 36px; }
 .glass button.icon:hover { background: alpha(@ink, .08); }
+.glass button.find { padding: 0 12px 0 8px; background: @bar; color: @paper; font-size: 14px; font-weight: 600; }
+.glass button.find:hover { background: @ink; color: @paper; }
 .glass .count { min-height: 32px; padding: 0 8px; border-radius: 6px; background: none; box-shadow: none; color: @mid; font-size: 14px; font-weight: 400; }
 .glass .count:hover { background: alpha(@ink, .08); color: @bar; }
 .glass .below { border-top: 2px solid alpha(@ink, .10); padding: 8px 8px 8px 8px; }

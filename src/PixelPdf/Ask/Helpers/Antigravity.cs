@@ -4,7 +4,10 @@ namespace PixelPdf.Ask.Helpers;
 
 public sealed class Antigravity() : CommandLine("agy", "Antigravity", "agy", "Google")
 {
-    protected override IEnumerable<string> Arguments(IReadOnlyList<Message> talk, string folder) =>
+    // NOTE: whether its web search can be allowed alone is not known, because it has not been seen answering yet.
+    public override WebAccess Web => WebAccess.None;
+
+    protected override IEnumerable<string> Arguments(IReadOnlyList<Message> talk, string folder, bool web) =>
         [
             "--print",
             talk[^1].Picture is null

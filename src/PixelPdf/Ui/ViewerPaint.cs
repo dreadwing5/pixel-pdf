@@ -15,11 +15,12 @@ public sealed partial class Viewer
     List<Hit> hits = [];
     int hitNow = -1;
 
-    public void ShowHits(List<Hit> found, int now)
+    /// <summary>Colours the places that were found, one of them more strongly. With go, that one is brought into view.</summary>
+    public void ShowHits(List<Hit> found, int now, bool go)
     {
         (hits, hitNow) = (found, now);
         glass.QueueDraw();
-        if (now >= 0)
+        if (go && now >= 0)
             Parts.Go(() => RevealHit(found[now]), Tell);
     }
 

@@ -55,7 +55,7 @@ static class Deeds
     }
 
     /// <summary>The printed line that typed text stands next to or just under, such as the question it answers.</summary>
-    static string Beside(Area typed, PageText text)
+    public static string Beside(Area typed, PageText text)
     {
         var near = text.Lines().Where(l => l.Place.MiddleY < typed.Y1 && l.Place.Y1 > typed.Y0 - LinesAbove * l.Place.Height && l.Place.X0 < typed.X1);
         return near.MinBy(l => Math.Abs(l.Place.MiddleY - typed.MiddleY) + Math.Max(0, typed.X0 - l.Place.X1))?.Text ?? "";

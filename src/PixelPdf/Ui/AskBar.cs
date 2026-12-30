@@ -4,7 +4,8 @@ using PixelPdf.Books;
 namespace PixelPdf.Ui;
 
 /// <summary>
-/// The see-through bar over the page. Typing finds words at once; Enter goes to the next place, or asks when the words are a question.
+/// The see-through bar over the page. Typing counts and colours the places with those words but leaves the page where it is. The Find
+/// button or Enter goes to the first place and then on to the next, or Enter asks when the words are a question.
 /// It stays one line high until there is an answer or the list of places is opened.
 /// </summary>
 sealed class AskBar
@@ -24,7 +25,8 @@ sealed class AskBar
     readonly Conversation talk;
     readonly Gtk.Entry entry = Gtk.Entry.New();
     readonly Gtk.Button count = Gtk.Button.New();
-    readonly Gtk.Button up,
+    readonly Gtk.Button go,
+        up,
         down;
     readonly Gtk.ScrolledWindow answers,
         places;
@@ -33,6 +35,7 @@ sealed class AskBar
 
     Session? session;
     List<Hit> hits = [];
+    string foundFor = "";
     int now = -1,
         search;
 
@@ -50,19 +53,13 @@ sealed class AskBar
         count.AddCssClass("count");
         count.TooltipText = "List all places";
         count.Valign = Gtk.Align.Center;
+        go = Parts.Icon("find", "Go to the first place (Enter)", () => Step(1));
+        go.SetChild(Parts.Across(6, Parts.Picture("find"), Parts.Words("Find")));
+        go.AddCssClass("find");
         up = Parts.Icon("up", "Previous place (Shift+Enter)", () => Step(-1));
         down = Parts.Icon("down", "Next place (Enter)", () => Step(1));
-        var line = Parts.Across(
-            2,
-            Parts.Picture("find"),
-            entry,
-            count,
-            up,
-            down,
-            Parts.Icon("ask", "Ask (Ctrl+Enter)", Ask),
-            Parts.Icon("close", "Close (Esc)", Close)
-        );
-        line.GetFirstChild()!.MarginStart = 8;
+        var line = Parts.Across(2, entry, count, go, up, down, Parts.Icon("ask", "Ask (Ctrl+Enter)", Ask), Parts.Icon("close", "Close (Esc)", Close));
+        entry.MarginStart = 8;
 
         list = new(Row, hit => Go(hits.IndexOf(hit)));
         places = list.Widget;
@@ -116,7 +113,7 @@ sealed class AskBar
         if (!IsOpen)
             return;
         Widget.Visible = false;
-        viewer.ShowHits([], -1);
+        viewer.ShowHits([], -1, go: false);
         viewer.Focus();
         Toggled?.Invoke();
     }
@@ -159,13 +156,14 @@ sealed class AskBar
         );
         if (mine != search)
             return;
-        hits = found;
-        now = hits.Count == 0 ? -1 : Math.Max(0, hits.FindIndex(h => h.Page >= viewer.Current));
+        // NOTE: the same words are looked for again while a book is still being read, and the reader keeps their place among them.
+        now = now >= 0 && words == foundFor ? found.IndexOf(hits[now]) : -1;
+        (hits, foundFor) = (found, words);
         if (hits.Count == 0)
             ShowPlaces(false);
         else if (places.Visible)
             list.Set([.. hits.Take(MostRows)]);
-        viewer.ShowHits(hits, now);
+        viewer.ShowHits(hits, now, go: false);
         ShowCount();
     }
 
@@ -179,20 +177,29 @@ sealed class AskBar
     void ShowCount()
     {
         count.Visible = entry.GetText().Trim() != "";
-        up.Visible = down.Visible = hits.Count > 0;
-        count.Label = hits.Count == 0 ? "0" : $"{now + 1} / {hits.Count}";
+        go.Visible = hits.Count > 0 && now < 0;
+        up.Visible = down.Visible = now >= 0;
+        count.Label = now < 0 ? $"{hits.Count}" : $"{now + 1} / {hits.Count}";
     }
 
+    /// <summary>Goes to the next or the last place. The first time that is the one nearest to the page that is open.</summary>
     public void Step(int by)
     {
-        if (hits.Count > 0)
-            Go((now + by + hits.Count) % hits.Count);
+        if (hits.Count == 0)
+            return;
+        var ahead = hits.FindIndex(h => h.Page >= viewer.Current);
+        Go(
+            now >= 0 ? (now + by + hits.Count) % hits.Count
+            : by > 0 ? Math.Max(0, ahead)
+            : ahead > 0 ? ahead - 1
+            : hits.Count - 1
+        );
     }
 
     void Go(int to)
     {
         now = to;
-        viewer.ShowHits(hits, now);
+        viewer.ShowHits(hits, now, go: true);
         ShowCount();
     }
 
@@ -227,13 +234,7 @@ sealed class AskBar
         entry.PlaceholderText = "Ask more, or find";
         ShowPlaces(false);
         answers.Visible = true;
-        var first = talk.IsEmpty;
-        Parts.Go(() => talk.Ask(session, question, null, page =>
-                {
-                    if (first && page != viewer.Current)
-                        viewer.GoTo(page);
-                }), Say);
-        Parts.Later(FindDelayMs, () => answers.Vadjustment!.Value = answers.Vadjustment.Upper);
+        Parts.Go(() => talk.Ask(session, question, null), Say);
     }
 
     void Say(string problem)

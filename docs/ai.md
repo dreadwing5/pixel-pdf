@@ -4,7 +4,7 @@ Reading, annotating, finding words and reading scanned pages need no AI. Asking 
 
 Open the settings with **Ctrl+,** and pick one. Then press **Try it**: it says whether the connection works and how long an answer took.
 
-<img src="settings.png" width="420" alt="The settings, with Claude Code and Sonnet 5.6 chosen and the list of models open">
+<img src="settings.png" width="420" alt="The settings, with Claude Code and Sonnet 5.6 chosen">
 
 The arrow beside **Model** lists the models to choose from. You can also type any name, or leave it empty for the usual one.
 
@@ -40,6 +40,20 @@ For a laptop or PC with a better graphics card. This is my own setup, and what P
 
 Pixel PDF opens the connection itself and starts Ollama if it is not running.
 
+## Searching the web
+
+Off at first. Tick **Search the web when the book does not say** in the settings, and an answer that is not in the book, or may have changed since, is looked up. You see the words it searches for, and the answer ends with links to where it came from.
+
+- **Local model, Ollama on another computer:** Pixel PDF searches DuckDuckGo, or Wikipedia if that does not answer, and can open the pages it found. Only a few search words leave your PC, at most 120 letters, never a page of your book. It opens nothing but what a search found. The model must know how to use tools, as qwen3.5 does.
+- **Claude Code and Codex:** they search by themselves, with words they choose from your question and the pages that go with it.
+- **Antigravity:** not yet.
+
+## Checking your answers
+
+Write your answers beside an exercise and ask "What did I get wrong?" while that page is open. It works with typed answers, ticks, circles and handwriting, if the book has an answer key. Handwriting is read by the AI you chose. It gets a picture of your pen strokes alone, because it guesses less when it does not see the question.
+
+A misread letter counts as a wrong answer, so look at what it says you wrote. Small models misread more: with qwen3.5:9b most letters were right, but not all.
+
 ## Indexing
 
 When you open a PDF, its text is indexed on your PC, without any AI. Scanned pages are recognised first, about a second for each page. You can read meanwhile.
@@ -57,4 +71,4 @@ After that, a model can study every page in the background: it writes down what 
 | Codex | OpenAI |
 | Antigravity | Google |
 
-A question goes out with the text of the pages it is about, a picture of one of them and, when you ask about your own work, your annotations on them. The commands start in an empty folder, Claude Code and Codex without their tools and Antigravity in its sandbox, so that nothing written in a book can make them do something.
+A question is about the whole book, unless you select something first. It goes out with the text of the pages that fit it best, the book's list of contents, a picture of one page and, when you ask about your own work, your annotations. The commands start in an empty folder, Claude Code and Codex without any tool but the web search if you allow it, and Antigravity in its sandbox, so that nothing written in a book can make them do something.

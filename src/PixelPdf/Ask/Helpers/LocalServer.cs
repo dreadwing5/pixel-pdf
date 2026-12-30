@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using PixelPdf.Ask.Tools;
 using PixelPdf.Data;
 
 namespace PixelPdf.Ask.Helpers;
@@ -16,7 +17,8 @@ public sealed class LocalServer : Helper
 
     readonly HttpClient http = new() { Timeout = TimeSpan.FromMinutes(5) };
     List<string> all = [];
-    bool blind;
+    bool blind,
+        withoutTools;
 
     public override string Id => "server";
     public override string Name => "Local model";
@@ -44,7 +46,7 @@ public sealed class LocalServer : Helper
             || ip.AddressFamily == AddressFamily.InterNetwork && (b[0] == 10 || b[0] == 192 && b[1] == 168 || b[0] == 172 && b[1] is >= 16 and < 32);
     }
 
-    public override void Reset() => (all, blind) = ([], false);
+    public override void Reset() => (all, blind, withoutTools) = ([], false, false);
 
     public override async Task<string?> Connect(CancellationToken stop)
     {
@@ -82,14 +84,27 @@ public sealed class LocalServer : Helper
         };
     }
 
-    async Task<HttpResponseMessage> Send(IReadOnlyList<Message> talk, int tokens, bool stream, JsonObject? shape, CancellationToken stop)
+    async Task<HttpResponseMessage> Send(
+        IReadOnlyList<Message> talk,
+        int tokens,
+        bool stream,
+        JsonObject? shape,
+        CancellationToken stop,
+        IReadOnlyList<JsonObject>? since = null,
+        Toolbox? tools = null
+    )
     {
-        while (true)
+        // NOTE: many local models cannot see, and some servers refuse every question that comes with tools. The words of the page are enough for most questions, so those go on without the one or the other.
+        var hasPicture = talk.Any(m => m.Picture is not null);
+        var problem = "";
+        foreach (var (see, use) in new[] { (true, true), (true, false), (false, true), (false, false) })
         {
+            if (see && (!hasPicture || blind) || use && (tools is null || withoutTools))
+                continue;
             var body = new JsonObject
             {
                 ["model"] = Model,
-                ["messages"] = new JsonArray([.. talk.Select(m => Says(blind ? m with { Picture = null } : m))]),
+                ["messages"] = new JsonArray([.. talk.Select(m => Says(see ? m : m with { Picture = null })), .. (since ?? []).Select(m => m.DeepClone())]),
                 ["stream"] = stream,
                 ["temperature"] = 0.1,
                 ["max_tokens"] = tokens * RoomToThink,
@@ -105,20 +120,23 @@ public sealed class LocalServer : Helper
                         ["schema"] = shape.DeepClone(),
                     },
                 };
-            var request = new HttpRequestMessage(HttpMethod.Post, Address("chat/completions"))
+            if (use)
+                body["tools"] = tools!.Described();
+            using var request = new HttpRequestMessage(HttpMethod.Post, Address("chat/completions"))
             {
                 Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
             };
             var reply = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stop);
             if (reply.IsSuccessStatusCode)
+            {
+                blind |= hasPicture && !see;
+                withoutTools |= tools is not null && !use;
                 return reply;
-            var problem = await reply.Content.ReadAsStringAsync(stop);
+            }
+            problem = await reply.Content.ReadAsStringAsync(stop);
             reply.Dispose();
-            // NOTE: many local models cannot see. The words of the page are enough for most questions, so those go on without the picture.
-            if (blind || talk.All(m => m.Picture is null))
-                throw new InvalidOperationException(ProblemIn(problem));
-            blind = true;
         }
+        throw new InvalidOperationException(ProblemIn(problem));
     }
 
     static string ProblemIn(string reply)
@@ -135,30 +153,83 @@ public sealed class LocalServer : Helper
         }
     }
 
-    public override async IAsyncEnumerable<string> Stream(IReadOnlyList<Message> talk, int tokens, [EnumeratorCancellation] CancellationToken stop)
+    public override async IAsyncEnumerable<string> Stream(
+        IReadOnlyList<Message> talk,
+        int tokens,
+        [EnumeratorCancellation] CancellationToken stop,
+        WebTools? web = null
+    )
     {
         const string Data = "data:",
             End = "[DONE]";
-        using var reply = await Send(talk, tokens, true, null, stop);
-        using var reader = new StreamReader(await reply.Content.ReadAsStreamAsync(stop));
-        while (await reader.ReadLineAsync(stop) is { } line)
-            if (line.StartsWith(Data) && line[Data.Length..].Trim() is var json && json != End && PieceIn(json) is { Length: > 0 } piece)
-                yield return piece;
+        var since = new List<JsonObject>();
+        for (var round = 0; ; round++)
+        {
+            var calls = new SortedDictionary<int, Call>();
+            var words = new StringBuilder();
+            var tools = round < Toolbox.MostRounds ? web?.Box : null;
+            using var reply = await Send(talk, tokens, true, null, stop, since, tools);
+            using var reader = new StreamReader(await reply.Content.ReadAsStreamAsync(stop));
+            while (await reader.ReadLineAsync(stop) is { } line)
+                if (line.StartsWith(Data) && line[Data.Length..].Trim() is var json && json != End && PieceIn(json, calls) is { Length: > 0 } piece)
+                {
+                    words.Append(piece);
+                    yield return piece;
+                }
+            if (tools is null || calls.Count == 0)
+                yield break;
+            var wanted = calls.Values.Select(c => new JsonObject
+            {
+                ["id"] = c.Id,
+                ["type"] = "function",
+                ["function"] = new JsonObject { ["name"] = c.Name, ["arguments"] = c.Given },
+            });
+            since.Add(
+                new()
+                {
+                    ["role"] = "assistant",
+                    ["content"] = words.ToString(),
+                    ["tool_calls"] = new JsonArray([.. wanted]),
+                }
+            );
+            foreach (var call in calls.Values)
+                since.Add(
+                    new()
+                    {
+                        ["role"] = "tool",
+                        ["tool_call_id"] = call.Id,
+                        ["content"] = await tools.Use(call, stop),
+                    }
+                );
+            if (words.Length > 0)
+                yield return "\n\n";
+        }
     }
 
-    static string PieceIn(string line)
+    /// <summary>The words in one part of the answer. Tools that it asks for come in pieces too, and are put together in the calls.</summary>
+    static string PieceIn(string line, SortedDictionary<int, Call> calls)
     {
         using var json = JsonDocument.Parse(line);
         if (json.RootElement.TryGetProperty("error", out _))
             throw new InvalidOperationException(ProblemIn(line));
-        return
-            json.RootElement.TryGetProperty("choices", out var choices)
-            && choices.GetArrayLength() > 0
-            && choices[0].TryGetProperty("delta", out var delta)
-            && delta.TryGetProperty("content", out var words)
-            ? words.GetString() ?? ""
-            : "";
+        if (!json.RootElement.TryGetProperty("choices", out var choices) || choices.GetArrayLength() == 0 || !choices[0].TryGetProperty("delta", out var delta))
+            return "";
+        if (delta.TryGetProperty("tool_calls", out var wanted) && wanted.ValueKind == JsonValueKind.Array)
+            foreach (var part in wanted.EnumerateArray())
+            {
+                var at = part.TryGetProperty("index", out var index) ? index.GetInt32() : calls.Count;
+                var call = calls.GetValueOrDefault(at) ?? new($"call_{at}", "", "");
+                if (WordsOf(part, "id") is { Length: > 0 } id)
+                    call = call with { Id = id };
+                if (part.TryGetProperty("function", out var use))
+                    call = call with { Name = call.Name + WordsOf(use, "name"), Given = call.Given + WordsOf(use, "arguments") };
+                calls[at] = call;
+            }
+        return WordsOf(delta, "content");
     }
+
+    static string WordsOf(JsonElement of, string name) =>
+        of.TryGetProperty(name, out var words) && words.ValueKind == JsonValueKind.String ? words.GetString()! : "";
 
     public override async Task<string> Ask(IReadOnlyList<Message> talk, int tokens, CancellationToken stop, JsonObject? shape = null)
     {

@@ -97,6 +97,8 @@ sealed class SettingsDialog
         var model = Field("Model", usual, Store.Settings.Models.GetValueOrDefault(chosen.Id) ?? "", name => chosen.Model = name);
         model.Append(ModelList((Gtk.Entry)model.GetLastChild()!));
         fields.Append(model);
+        if (chosen.Web != WebAccess.None)
+            AddWeb();
         if (!chosen.IsLocal)
             fields.Append(Parts.Wrapped("It only gets the questions you ask. Studying the pages in the background stays with the laptop.", "quiet", "small"));
 
@@ -106,6 +108,19 @@ sealed class SettingsDialog
         Say("");
         fields.Append(test);
         fields.Append(result);
+    }
+
+    void AddWeb()
+    {
+        var search = Gtk.CheckButton.NewWithLabel("Search the web when the book does not say");
+        search.Active = Store.Settings.SearchWeb;
+        search.OnToggled += (_, _) => Store.Settings.SearchWeb = search.Active;
+        fields.Append(search);
+        var way =
+            chosen.Web == WebAccess.ByItself
+                ? $"{chosen.Name} searches by itself, with words it chooses."
+                : "A few search words go to DuckDuckGo, or to Wikipedia. Pages of your book do not.";
+        fields.Append(Parts.Wrapped(way, "quiet", "small"));
     }
 
     /// <summary>The models the helper has, asked for when the list is opened.</summary>

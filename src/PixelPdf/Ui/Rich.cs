@@ -20,6 +20,9 @@ public static partial class Rich
     [GeneratedRegex(@"\[(?:pp?\.|pages?)\s*([^\]]{1,60})\]", RegexOptions.IgnoreCase)]
     private static partial Regex Cited();
 
+    [GeneratedRegex(@"\[([^\[\]]+)\]\((https://[^\s()""*`]+)\)")]
+    private static partial Regex WebLink();
+
     [GeneratedRegex(@"\[?\b(\d{1,4}|[ivxl]{1,7})\b\]?")]
     private static partial Regex PageName();
 
@@ -37,12 +40,19 @@ public static partial class Rich
             var words = Heading().Match(line) is { Success: true } head
                 ? $"**{head.Groups[1].Value.Trim('*')}**"
                 : Bullet().Replace(line, m => $"{m.Groups[1].Value}  •  ");
+            words = WebLink().Replace(words, Outside);
             words = Code().Replace(words, "<tt>$1</tt>");
             words = Slanted().Replace(Bold().Replace(words, "<b>$1</b>"), "<i>$1</i>");
             all.Append(Cited().Replace(words, m => Links(m, pageNamed))).Append('\n');
         }
         return all.ToString().TrimEnd();
     }
+
+    /// <summary>A link with the site it leads to beside it, because a title can say anything.</summary>
+    static string Outside(Match link) =>
+        Uri.TryCreate(link.Groups[2].Value, UriKind.Absolute, out var uri)
+            ? $"<a href=\"{link.Groups[2].Value}\">{link.Groups[1].Value}</a> ({Escape(uri.Host.StartsWith("www.") ? uri.Host[4..] : uri.Host)})"
+            : link.Value;
 
     static string Links(Match cited, Func<string, int?> pageNamed)
     {

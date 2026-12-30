@@ -14,6 +14,13 @@ public sealed partial class Ranking
         ),
     ];
 
+    static readonly HashSet<string> General =
+    [
+        .. "what's whats who's about summary summarise summarize overview topic topics cover covers covered contain contains teach teaches learn pdf book document file paper text whole entire all short brief quick general generally main idea ideas subject content contents kind type sort read reading hey hi hello ok okay so just really want know".Split(
+            ' '
+        ),
+    ];
+
     readonly Dictionary<string, List<(int Page, int Times)>> places = [];
     readonly Dictionary<int, int> lengths = [];
     long total;
@@ -27,6 +34,9 @@ public sealed partial class Ranking
         var useful = all.Where(w => !Common.Contains(w) && (w.Length > 1 || char.IsDigit(w[0]))).ToList();
         return useful.Count > 0 ? useful : all;
     }
+
+    /// <summary>Whether words are about a document as a whole, such as "what is this book about", and so stand on no page in particular.</summary>
+    public static bool AreGeneral(string text) => Terms(text).All(w => Common.Contains(w) || General.Contains(w));
 
     /// <summary>A rough word stem, the same for "indexes", "indexing" and "index".</summary>
     static string Stem(string w)

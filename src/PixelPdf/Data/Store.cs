@@ -24,6 +24,9 @@ public sealed class Settings
     /// <summary>The address of a local model.</summary>
     public string Server { get; set; } = "http://127.0.0.1:1234/v1";
     public int LocalPort { get; set; } = 11435;
+
+    /// <summary>Whether the web may be searched for an answer that is not in the book.</summary>
+    public bool SearchWeb { get; set; }
     public uint PenColour { get; set; } = 0x1a4fd6;
     public double PenWidth { get; set; } = 2;
     public uint HighlightColour { get; set; } = 0xffe45c;

@@ -1,11 +1,20 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using PixelPdf.Ask.Tools;
 using PixelPdf.Data;
 
 namespace PixelPdf.Ask.Helpers;
 
 /// <summary>One part of a talk. Role is "system", "user" or "assistant", and the picture is a PNG.</summary>
 public sealed record Message(string Role, string Text, byte[]? Picture = null);
+
+/// <summary>How a helper gets at the web: not at all, with the app's own tools, or with a search that it brings itself.</summary>
+public enum WebAccess
+{
+    None,
+    WithTools,
+    ByItself,
+}
 
 /// <summary>An AI that can answer. The reader chooses one in the settings.</summary>
 public abstract class Helper
@@ -19,6 +28,8 @@ public abstract class Helper
 
     /// <summary>Whether nothing leaves the reader's own computers. Only such a helper studies pages without being asked.</summary>
     public abstract bool IsLocal { get; }
+
+    public virtual WebAccess Web => WebAccess.WithTools;
 
     /// <summary>A few words for when it cannot be reached.</summary>
     public abstract string Away { get; }
@@ -41,8 +52,8 @@ public abstract class Helper
     /// <summary>Gets it ready. Returns what is wrong when that fails, or null.</summary>
     public abstract Task<string?> Connect(CancellationToken stop);
 
-    /// <summary>The answer in pieces, as they come.</summary>
-    public abstract IAsyncEnumerable<string> Stream(IReadOnlyList<Message> talk, int tokens, CancellationToken stop);
+    /// <summary>The answer in pieces, as they come. Web is given when the web may be searched for it.</summary>
+    public abstract IAsyncEnumerable<string> Stream(IReadOnlyList<Message> talk, int tokens, CancellationToken stop, WebTools? web = null);
 
     /// <summary>The whole answer at once, as JSON when a shape is given.</summary>
     public virtual async Task<string> Ask(IReadOnlyList<Message> talk, int tokens, CancellationToken stop, JsonObject? shape = null)

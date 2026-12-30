@@ -5,10 +5,12 @@ namespace PixelPdf.Ask.Helpers;
 
 public sealed class ClaudeCode() : CommandLine("claude", "Claude Code", "claude", "Anthropic")
 {
+    const string Search = "WebSearch";
+
     public override Task<List<string>> Models(CancellationToken stop) =>
         Task.FromResult(new List<string> { "claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5", "claude-fable-5-2" });
 
-    protected override IEnumerable<string> Arguments(IReadOnlyList<Message> talk, string folder) =>
+    protected override IEnumerable<string> Arguments(IReadOnlyList<Message> talk, string folder, bool web) =>
         [
             "-p",
             "--input-format",
@@ -18,7 +20,8 @@ public sealed class ClaudeCode() : CommandLine("claude", "Claude Code", "claude"
             "--verbose",
             "--include-partial-messages",
             "--tools",
-            "",
+            web ? Search : "",
+            .. web ? ["--allowed-tools", Search] : Array.Empty<string>(),
             "--safe-mode",
             "--strict-mcp-config",
             "--no-session-persistence",
@@ -51,4 +54,19 @@ public sealed class ClaudeCode() : CommandLine("claude", "Claude Code", "claude"
             "result" when line.TryGetProperty("is_error", out var failed) && failed.ValueKind == JsonValueKind.True => throw Problem(Text(line, "result")),
             _ => "",
         };
+
+    protected override string? SearchIn(JsonElement line)
+    {
+        if (
+            Text(line, "type") != "assistant"
+            || !line.GetProperty("message").TryGetProperty("content", out var parts)
+            || parts.ValueKind != JsonValueKind.Array
+        )
+            return null;
+        return parts
+            .EnumerateArray()
+            .Where(p => Text(p, "type") == "tool_use" && Text(p, "name") == Search)
+            .Select(p => Text(p, "input", "query"))
+            .FirstOrDefault();
+    }
 }

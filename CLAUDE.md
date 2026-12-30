@@ -18,7 +18,7 @@ A native Linux PDF reader in C# (.NET 10 Native AOT, GTK 4 and libadwaita throug
 - Never test on a real book. Copy it, and give the app its own `XDG_CONFIG_HOME` and `XDG_DATA_HOME`.
 - Never commit a book. `.gitignore` keeps PDFs out.
 - `Document.Save` writes a whole new file, opens it to check it, and only then puts it in place. Keep it that way.
-- A book's text, name or annotations stay on this PC and the owner's own laptop. The only way out is a question the reader asks after choosing Claude Code, Codex or Antigravity in the settings. Page studies never go there. Do not test those with a real book: `tests` and your own sample are for that.
+- A book's text, name or annotations stay on this PC and the owner's own laptop. The only way out is a question the reader asks after choosing Claude Code, Codex or Antigravity in the settings. Page studies never go there. If the reader allows it, a local model may also search the web: only a few search words go out, and only pages that a search found are opened. Do not test those with a real book: `tests` and your own sample are for that.
 
 ## Working agreements
 

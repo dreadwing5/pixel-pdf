@@ -21,7 +21,7 @@ Use the home folder or the package, not both: a version in the home folder is st
 |---|---|
 | `src/PixelPdf/Pdf` | PDFium: pages, text, annotations, forms, saving. All of it on one thread, `Engine` |
 | `src/PixelPdf/Scans` | Recognising the words on scanned pages |
-| `src/PixelPdf/Ask` | Finding words and pages, the contents, checking answers. `Helpers` are the AIs that can answer |
+| `src/PixelPdf/Ask` | Finding words and pages, the contents, checking answers. `Helpers` are the AIs that can answer, `Tools` what they may look up |
 | `src/PixelPdf/Books` | The shelf, and an open book with its background work |
 | `src/PixelPdf/Data` | Settings, progress and studies on disk |
 | `src/PixelPdf/Ui` | The windows, in GTK 4. `Viewer` is the page area, `Pixel` the cat and the scenes |

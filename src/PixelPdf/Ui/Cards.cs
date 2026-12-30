@@ -202,7 +202,7 @@ sealed class Cards
             var question = entry.GetText().Trim();
             entry.SetText("");
             reply.Visible = true;
-            Parts.Go(() => talk.Ask(session!, question, about, _ => { }), say);
+            Parts.Go(() => talk.Ask(session!, question, about), say);
         }
         entry.OnActivate += (_, _) => Send();
         line.Append(Parts.Icon("send", "Ask (Enter)", Send));

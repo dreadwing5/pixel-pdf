@@ -20,19 +20,21 @@ sealed class Conversation(Viewer viewer)
         Widget.Empty();
     }
 
-    /// <summary>Asks the chosen helper and writes the answer while it arrives. Found is told which pages it reads first.</summary>
-    public async Task Ask(Session session, string question, Selection? about, Action<int> found)
+    /// <summary>Asks the chosen helper and writes the answer while it arrives. The page stays where it is: the answer has links to the ones it comes from.</summary>
+    public async Task Ask(Session session, string question, Selection? about)
     {
         stop.Cancel();
         var mine = stop = new();
-        if (question != "")
-            Widget.Append(Parts.Wrapped(question, "quoted"));
+        var asked = Parts.Wrapped(question, "quoted");
+        asked.Visible = question != "";
+        Widget.Append(asked);
         var status = Parts.Wrapped("", "quiet", "small");
         var waiting = Parts.Down(4, Motion.TypingCat(), status);
         var answer = Parts.Wrapped("");
         answer.Selectable = true;
-        answer.OnActivateLink += (_, link) => Follow(link.Uri);
+        answer.OnActivateLink += (_, link) => Open(link.Uri);
         Widget.Append(waiting);
+        Follow(asked.Visible ? asked : waiting);
         var text = "";
         try
         {
@@ -42,7 +44,6 @@ sealed class Conversation(Viewer viewer)
                 about,
                 last,
                 status.SetText,
-                pages => found(pages[0]),
                 piece =>
                 {
                     if (mine.IsCancellationRequested)
@@ -68,7 +69,27 @@ sealed class Conversation(Viewer viewer)
             Widget.Remove(waiting);
     }
 
-    bool Follow(string link)
+    /// <summary>Scrolls down while an answer grows, until its question is at the top.</summary>
+    void Follow(Gtk.Widget question)
+    {
+        if ((Widget.GetAncestor(Gtk.ScrolledWindow.GetGType()) as Gtk.ScrolledWindow)?.Vadjustment is not { } bar)
+            return;
+        var place = Graphene.Rect.Zero();
+        void Grown(Gtk.Adjustment sender, EventArgs args) =>
+            // NOTE: the bar learns the new height before what is inside has its places, so those are looked at a moment later.
+            Parts.Later(0, () =>
+            {
+                var gone = question.GetParent() is null || !question.ComputeBounds(Widget, out place);
+                var lowest = bar.Upper - bar.PageSize;
+                if (!gone)
+                    bar.Value = Math.Min(place.GetY(), lowest);
+                if (gone || place.GetY() <= lowest)
+                    bar.OnChanged -= Grown;
+            });
+        bar.OnChanged += Grown;
+    }
+
+    bool Open(string link)
     {
         if (!link.StartsWith(Rich.PageLink))
             return false;

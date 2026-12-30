@@ -36,8 +36,12 @@ And the rest:
 - **Find or ask:** Ctrl+F opens one small panel for both.
 - **Check your answers:** ask "What did I get wrong in exercise 3.3?". It reads typed answers and ticks, not handwriting.
 - **Reading tracker:** a page counts when you really read it, not when you jump past.
-- **Two themes:** Dusk is light, Lo-fi is dark. Both have a cat.
+- **Two themes:** Dusk is light, Lo-fi is dark.
 - Forms, links, thumbnails, two pages, rotate, print. F1 lists all shortcuts.
+
+And there is a cat. It sits above your books, and works on its laptop while your AI thinks.
+
+![The shelf in the Dusk theme, with the cat](docs/shelf.png)
 
 ## Install
 
@@ -57,7 +61,23 @@ It is tested, but I haven't read all the code yet. I will once I get some time, 
 
 ## Contributing
 
-Got a request? Just open a PR. [CONTRIBUTING.md](CONTRIBUTING.md) has the few rules there are.
+Got a request? Just open a PR. You don't have to be good at C#. These help the most:
+
+- **Try it with your PDFs** and [tell me what breaks](https://github.com/dreadwing5/pixel-pdf/issues).
+- **Try it on another Linux**, or with another AI. I only use Ubuntu, and only a few models were tried.
+- **Read the code** and say what is wrong with it.
+- **Build what is missing:** reading handwriting, scans in other alphabets, ARM.
+
+To start, with the .NET 10 SDK installed:
+
+```
+git clone https://github.com/dreadwing5/pixel-pdf
+cd pixel-pdf
+dotnet test tests/PixelPdf.Tests
+dotnet run --project src/PixelPdf -- copy-of-a-file.pdf
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) shows how to set it up, where to find things, and what makes a good bug report or pull request.
 
 ## Licence
 

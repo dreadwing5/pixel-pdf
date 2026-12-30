@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using PixelPdf.Ask.Helpers;
 using PixelPdf.Data;
 using static PixelPdf.Ask.Helpers.Schema;
@@ -35,7 +36,10 @@ public static class Checker
             var all = JsonSerializer.Deserialize(reply, Shapes.Default.CheckedAnswers)?.Answers ?? [];
             return
             [
-                .. all.Where(a => a.ReaderWrote.Trim() != "" && IsPrinted(a, key)).Select(a => a with { Same = a.Same || Agree(a.ReaderWrote, a.BookSays) }),
+                .. all.Where(a => a.ReaderWrote.Trim() != "" && IsPrinted(a, key))
+                    .Select(a =>
+                        IsWritten(a, marks) ? a with { Same = a.Same || Agree(a.ReaderWrote, a.BookSays) } : a with { ReaderWrote = "", Same = false }
+                    ),
             ];
         }
         catch (JsonException)
@@ -52,14 +56,30 @@ public static class Checker
         && Plain(key).Contains(says)
         && key.Contains(a.Exercise.Trim(), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Whether the reader's list has this answer. Handwriting is only a pen stroke there, and a small model makes up which letter it is.
+    /// A single letter must be a capital or stand alone in quotes, or every "a" in the text would do.
+    /// </summary>
+    public static bool IsWritten(Checked a, string marks)
+    {
+        var wrote = a.ReaderWrote.Trim();
+        return wrote.Length == 1 && char.IsLetter(wrote[0])
+            ? Regex.IsMatch(marks, $@"\b{char.ToUpperInvariant(wrote[0])}\b|""{wrote}""", RegexOptions.CultureInvariant)
+            : Plain(wrote) is { Length: > 0 } plain && Plain(marks).Contains(plain);
+    }
+
     /// <summary>Whether an answer is one of those the key allows, such as "3.5 / three and a half".</summary>
     public static bool Agree(string wrote, string says) => says.Split('/').Append(says).Any(s => Plain(s) == Plain(wrote));
 
     /// <summary>The comparison as an answer to read, mistakes first.</summary>
-    public static string Tell(List<Checked> all, string page, string key)
+    public static string Tell(List<Checked> compared, string page, string key)
     {
+        var all = compared.Where(a => a.ReaderWrote != "").ToList();
+        var unread = compared.Except(all).ToList();
         var wrong = all.Where(a => !a.Same).ToList();
         string Name(Checked a) => string.Join(", ", new[] { a.Exercise, a.Question }.Where(x => x.Trim() != ""));
+        if (all.Count == 0)
+            return $"I cannot read your handwriting on [p. {page}], so please compare. The book's answers on [p. {key}] are:\n\n{Books(unread)}";
         var said = new StringBuilder(
             wrong.Count switch
             {
@@ -76,7 +96,11 @@ public static class Checker
             said.Append($"- **{Name(a)}**: you have **{a.ReaderWrote}**, the book says **{a.BookSays}**\n");
         if (all.Count > wrong.Count)
             said.Append("\nRight: ").AppendJoin("; ", all.Where(a => a.Same).Select(a => $"{Name(a)} ({a.ReaderWrote})"));
+        if (unread.Count > 0)
+            said.Append($"\n\nI cannot read these answers of yours, so please compare. The book says:\n\n{Books(unread)}");
         return said.ToString().TrimEnd();
+
+        string Books(List<Checked> some) => string.Join('\n', some.Select(a => $"- **{Name(a)}**: {a.BookSays}"));
     }
 }
 

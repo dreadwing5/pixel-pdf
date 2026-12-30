@@ -26,6 +26,9 @@ public abstract class Helper
     /// <summary>What it answers with when the reader chose no model.</summary>
     public virtual string UsualModel => "";
 
+    /// <summary>The models to choose from, or none when only the reader can know their names.</summary>
+    public virtual Task<List<string>> Models(CancellationToken stop) => Task.FromResult(new List<string>());
+
     /// <summary>How many times more text than a small local model it can take in.</summary>
     public virtual int Room => 1;
 

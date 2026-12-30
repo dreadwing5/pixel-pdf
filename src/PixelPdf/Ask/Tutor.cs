@@ -48,6 +48,12 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
     [GeneratedRegex(@"\b(right|wrong|correct\w*|mistakes?|check|mark)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Judging();
 
+    [GeneratedRegex(@"\bthe\b[\w'’ ]{0,20}?\b(answers?|solutions?)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex AboutTheAnswer();
+
+    [GeneratedRegex(@"^\s*(\d{1,2}\.\d{1,2})\b", RegexOptions.Multiline)]
+    private static partial Regex Step();
+
     [GeneratedRegex(@"\b(why|how|explain)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Reasons();
 
@@ -58,6 +64,9 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
         """;
     const string MyWork =
         "\nThe reader's own annotations are listed with their pages. Say the reader wrote, chose or marked something only if it is in that list. That list is exact: trust it over the image. Point out mistakes kindly. Without the book's own answers, say that you are judging by yourself.";
+
+    static string FromTheKey(string page) =>
+        $"\n[p. {page}] holds the book's own answers. Give the answers the reader asks for word for word as they are printed there under the same exercise number, as a short list without an introduction. End with [p. {page}] and name no other page. If they are not there, say so first and then answer by yourself.";
 
     /// <summary>Tells each step through say, the pages used through pages, and the answer piece by piece through write.</summary>
     public async Task Answer(
@@ -84,16 +93,22 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
                 picked = await Matching(helper, question, mine, before, stop);
             if (picked.Count == 0)
                 picked = [current];
-            var key =
-                mine && Judging().IsMatch(question) && !Reasons().IsMatch(question)
-                    ? insight.KeyTo(picked[0], NamedThing().Match(question) is { Success: true } m ? m.Groups[2].Value : null)
-                    : null;
+            var checks = mine && Judging().IsMatch(question) && !Reasons().IsMatch(question);
+            var step =
+                NamedThing().Match(question) is { Success: true } m ? m.Groups[2].Value
+                : selected?.Part is { } part ? StepAt((await doc.Look(picked[0])).Text, part)
+                : null;
+            var key = checks || (!mine && AboutTheAnswer().IsMatch(question)) ? insight.KeyTo(picked[0], step) : null;
             if (key is { } k)
                 picked = [picked[0], k.Page, .. picked.Skip(1).Where(n => n != k.Page).Take(MaxPages - 2)];
             pages(picked);
-            say(key is null ? "Reading…" : "Comparing your answers with the book's…");
+            say(
+                key is null ? "Reading…"
+                : checks ? "Comparing your answers with the book's…"
+                : "Looking in the answer key…"
+            );
             var (text, used) = await Context(picked, mine, key, helper.Room);
-            if (key is { } from)
+            if (checks && key is { } from)
             {
                 var all = await Checker.Compare(helper, question, Printed(picked[0], 0), Annotations(picked[0]), Key(from), stop);
                 if (all.Count > 0)
@@ -106,7 +121,7 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
             var ask = new StringBuilder(text).Append(
                 $"\n\nThe attached image is {(selected?.Part is null ? "" : "a close-up of the part the reader marked on ")}[{used[0]}]."
             );
-            var rules = Rules + (mine ? MyWork : "");
+            var rules = Rules + (mine ? MyWork : "") + (key is { } at && !checks ? FromTheKey(doc.Labels[at.Page]) : "");
             if (selected is not null)
             {
                 rules +=
@@ -127,6 +142,16 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
                 if (piece != "")
                     write(piece);
         });
+    }
+
+    /// <summary>The numbered exercise that a part of a page is in, such as 3.13: the first one inside it, or else the last one before it.</summary>
+    public static string? StepAt(PageText page, Area part)
+    {
+        var inside = Enumerable.Range(0, page.Length).Where(i => page.HasPlace(i) && page.BoxOf(i) is var b && part.Holds(b.MiddleX, b.MiddleY)).ToList();
+        if (inside.Count == 0)
+            return null;
+        var steps = Step().Matches(page.Text).Select(m => m.Groups[1]).ToList();
+        return (steps.Find(s => s.Index >= inside[0] && s.Index <= inside[^1]) ?? steps.FindLast(s => s.Index < inside[0]))?.Value;
     }
 
     public List<int> Named(string question, int current)

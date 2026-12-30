@@ -86,7 +86,9 @@ sealed class SettingsDialog
             LocalServer => "The first one it offers",
             _ => "Its own choice",
         };
-        fields.Append(Field("Model", usual, Store.Settings.Models.GetValueOrDefault(chosen.Id) ?? "", model => chosen.Model = model));
+        var model = Field("Model", usual, Store.Settings.Models.GetValueOrDefault(chosen.Id) ?? "", name => chosen.Model = name);
+        model.Append(ModelList((Gtk.Entry)model.GetLastChild()!));
+        fields.Append(model);
         if (!chosen.IsLocal)
             fields.Append(Parts.Wrapped("It only gets the questions you ask. Studying the pages in the background stays with the laptop.", "quiet", "small"));
 
@@ -98,14 +100,46 @@ sealed class SettingsDialog
         fields.Append(result);
     }
 
-    Gtk.Widget Field(string name, string otherwise, string now, Action<string> keep)
+    /// <summary>The models the helper has, asked for when the list is opened.</summary>
+    Gtk.Widget ModelList(Gtk.Entry entry)
+    {
+        var helper = chosen;
+        var lines = Parts.Down(0);
+        var menu = Parts.Menu(lines);
+        menu.OnShow += (_, _) =>
+            Parts.Go(
+                async () =>
+                {
+                    lines.Empty();
+                    lines.Append(Parts.Words("Looking…", "quiet"));
+                    var all = await helper.Models(closed.Token);
+                    lines.Empty();
+                    foreach (var name in all.Prepend(""))
+                    {
+                        var line = Parts.Line("check", name == "" ? "Its usual one" : name, "", () =>
+                        {
+                            entry.SetText(name);
+                            menu.Popdown();
+                        });
+                        line.Child!.GetFirstChild()!.Opacity = name == entry.GetText() ? 1 : 0;
+                        lines.Append(line);
+                    }
+                    if (all.Count == 0)
+                        lines.Append(Parts.Wrapped("No list to choose from. Type the name of a model.", "quiet", "small"));
+                },
+                Say
+            );
+        return Parts.MenuIcon("down", "Choose a model", menu);
+    }
+
+    Gtk.Box Field(string name, string otherwise, string now, Action<string> keep)
     {
         const int NameLetters = 8;
         var label = Parts.Words(name);
         label.WidthChars = NameLetters;
         var entry = Gtk.Entry.New();
         entry.SetText(now);
-        (entry.PlaceholderText, entry.Hexpand) = (otherwise, true);
+        (entry.PlaceholderText, entry.Hexpand, entry.Valign) = (otherwise, true, Gtk.Align.Center);
         entry.OnNotify += (_, change) =>
         {
             if (change.Pspec.GetName() != "text")

@@ -2,6 +2,16 @@
 
 What was chosen, why, what it costs, and when to look at it again. Newest first.
 
+## 2026-12-30: "The answer" comes from the answer key
+
+**Decision.** A question for the answer to an exercise finds the exercise in the book's key and has the model repeat what is printed there. When checking the reader's own answers, only what was typed or marked is judged. For handwriting the app says that it cannot read it, and shows the key.
+
+**Why.** Looking things up in the key is the owner's real use. Before, the model solved the exercise by itself, and when checking it made up which letters were written by hand: it reported three mistakes where there was one.
+
+**Trade-off.** In the test book 241 of 310 numbered exercises are found exactly. For most others the key is opened at the right section, because the exercise has no printed answer or the scan was misread. Six find nothing.
+
+**Revisit when** handwriting can be recognised on this PC.
+
 ## 2026-12-30: Open source under MIT
 
 **Decision.** The code is public under the MIT licence, and the package carries the licence texts of everything in it.

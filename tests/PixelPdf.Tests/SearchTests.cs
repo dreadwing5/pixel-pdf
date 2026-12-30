@@ -76,6 +76,44 @@ public sealed class SearchTests
     [InlineData("35", "3.5", false)]
     public void AnAnswerMustBeOneTheKeyAllows(string wrote, string says, bool same) => Assert.Equal(same, Checker.Agree(wrote, says));
 
+    [Theory]
+    [InlineData(0, 0, "3.11")]
+    [InlineData(1, 1, "3.11")]
+    [InlineData(2, 3, "3.13")]
+    [InlineData(3, 3, "3.13")]
+    [InlineData(4, 4, null)]
+    public void ABoxBelongsToTheExerciseAtItsTop(int firstLine, int lastLine, string? step)
+    {
+        const string Text = "3.11 Read\nIt costs 2.50 now\n3.13 Replace\n1 The dam\n";
+        var line = 0;
+        var boxes = new List<float>();
+        foreach (var c in Text)
+        {
+            boxes.AddRange(c == '\n' ? [0, 0, 0, 0] : [0, line * 10, 5, line * 10 + 8]);
+            line += c == '\n' ? 1 : 0;
+        }
+        Assert.Equal(step, Tutor.StepAt(new PageText(Text, [.. boxes]), new Area(0, firstLine * 10, 100, lastLine * 10 + 9)));
+    }
+
+    [Theory]
+    [InlineData("B", "crossed out \"a main feature\"; underlined \"important.\"", false)]
+    [InlineData("A", "crossed out \"a main feature\"", false)]
+    [InlineData("B", "ticked \"B brown wood\"", true)]
+    [InlineData("b", "wrote \"b\" beside \"4 dangerous\"", true)]
+    [InlineData("4.5", "wrote \"4.5\" beside \"3 width\"", true)]
+    [InlineData("hotels", "wrote \"flight\"", false)]
+    public void AnAnswerNobodyWroteIsNotJudged(string wrote, string marks, bool written) =>
+        Assert.Equal(written, Checker.IsWritten(new("3.3", "1", wrote, "A", false), marks));
+
+    [Fact]
+    public void HandwritingIsLeftToTheReader()
+    {
+        var said = Checker.Tell([new("3.3", "1", "", "A", false), new("3.3", "2", "", "B", false)], "99", "378");
+        Assert.StartsWith("I cannot read your handwriting on [p. 99]", said);
+        Assert.DoesNotContain("mistake", said);
+        Assert.EndsWith("- **3.3, 2**: B", said);
+    }
+
     [Fact]
     public void MistakesAreToldWithBothSides()
     {

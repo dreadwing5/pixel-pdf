@@ -5,6 +5,9 @@ namespace PixelPdf.Ask.Helpers;
 
 public sealed class ClaudeCode() : CommandLine("claude", "Claude Code", "claude", "Anthropic")
 {
+    public override Task<List<string>> Models(CancellationToken stop) =>
+        Task.FromResult(new List<string> { "claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5", "claude-fable-5-2" });
+
     protected override IEnumerable<string> Arguments(IReadOnlyList<Message> talk, string folder) =>
         [
             "-p",

@@ -123,6 +123,14 @@ public sealed class LaptopOllama : Helper
         }
     }
 
+    public override async Task<List<string>> Models(CancellationToken stop)
+    {
+        if (!await Reach(stop))
+            return [];
+        using var json = JsonDocument.Parse(await http.GetStringAsync("/api/tags", stop));
+        return [.. json.RootElement.GetProperty("models").EnumerateArray().Select(m => m.GetProperty("name").GetString() ?? "")];
+    }
+
     static JsonObject Says(Message m)
     {
         var said = new JsonObject { ["role"] = m.Role, ["content"] = m.Text };

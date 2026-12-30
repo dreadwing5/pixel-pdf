@@ -14,7 +14,9 @@ public sealed partial class Insight(Document doc)
         FirstPages = 40,
         MinRows = 5,
         MostNumberLines = 3,
-        ScansBetweenLooks = 20;
+        ScansBetweenLooks = 20,
+        LongestKey = 4,
+        MostSteps = 20;
     const string Things = @"Figure|Fig\.|Table|Exercise|Example|Listing|Box|Diagram|Map|Chart|Problem|Theorem",
         Many = @"(\d{1,3}(?:[.\-–]\d{1,3})*)";
 
@@ -29,6 +31,12 @@ public sealed partial class Insight(Document doc)
 
     [GeneratedRegex(@"^(\d{1,2}\.\d{1,2})(?![\d.%])\s*(?:$|\d{0,2}\s*\p{Lu})")]
     private static partial Regex Step();
+
+    [GeneratedRegex(@"\b(?:unit|lesson)\s*(\d{1,3})\b", RegexOptions.IgnoreCase)]
+    private static partial Regex NamedUnit();
+
+    [GeneratedRegex("(?!)")]
+    private static partial Regex NoTitle();
 
     [GeneratedRegex(@"^(the )?(answers?|solutions?)( key)?$|^answers? to\b", RegexOptions.IgnoreCase)]
     private static partial Regex KeyTitle();
@@ -261,17 +269,21 @@ public sealed partial class Insight(Document doc)
 
     /// <summary>
     /// The pages with an exercise that is only numbered, such as "3.3". Every unit may have one,
-    /// so the ones whose chapter and section are named in the rest of the question come first.
+    /// so the ones in the unit whose number is named come first, then those whose chapter and section are named in the rest of the question.
     /// </summary>
     public List<int> StepsNamed(string number, string rest, int most)
     {
         if (!steps.TryGetValue(number, out var at))
             return [];
         var words = Ranking.Terms(rest).ToHashSet();
+        var unit = NamedUnit().Match(rest);
         var about = Pages.Best(words.Select(w => (w, 1.0)), doc.Count).ToDictionary(p => p.Page, p => p.Score);
         return
         [
-            .. at.OrderByDescending(n => Ranking.Terms($"{ChapterOf(n)?.Title} {SectionOf(n)}").Distinct().Count(words.Contains))
+            .. at.OrderByDescending(n =>
+                    unit is { Success: true } && PathTo(n, number).Any(c => c.Inside.Count > 0 && c.Title.StartsWith($"{unit.Groups[1].Value} "))
+                )
+                .ThenByDescending(n => Ranking.Terms($"{ChapterOf(n)?.Title} {SectionOf(n)}").Distinct().Count(words.Contains))
                 .ThenByDescending(n => about.GetValueOrDefault(n))
                 .Take(most),
         ];
@@ -280,17 +292,63 @@ public sealed partial class Insight(Document doc)
     /// <summary>Where the answer key at the back starts on the section that a page is in, or on one numbered exercise of it.</summary>
     public (int Page, int At)? KeyTo(int page, string? step)
     {
-        var words = Ranking.Terms(SectionOf(page));
-        if (words.Count == 0 || Chapters.LastOrDefault(c => KeyTitle().IsMatch(c.Title.Trim())) is not { } key || key.Page <= page)
+        if (Chapters.LastOrDefault(c => KeyTitle().IsMatch(c.Title.Trim())) is not { } key || key.Page <= page)
             return null;
-        var title = new Regex(string.Join(@"\W+(?:\w+\W+){0,2}?", words.Select(Regex.Escape)), RegexOptions.IgnoreCase);
-        for (var n = key.Page; n < ChapterOf(key.Page)!.Value.To; n++)
+        var end = ChapterOf(key.Page)!.Value.To;
+        (int Page, int At) start = (key.Page, 0),
+            unit = start;
+        var path = PathTo(page, step);
+        // NOTE: units often have sections of the same name, so the section is looked for behind the title of its own unit.
+        foreach (var above in path.SkipLast(1))
+            unit = Printed(TitleOf(above), unit, end) ?? unit;
+        if (path.Count == 0 || (Printed(TitleOf(path[^1]), unit, end) ?? Printed(TitleOf(path[^1]), start, end)) is not { } section)
+            return null;
+        if (step is null)
+            return section;
+        if (Printed(StepOf(Regex.Escape(step)), section, Math.Min(section.Page + LongestKey, end)) is not { } found)
+            return section;
+        // NOTE: an exercise without printed answers would be taken for the one of that number in the next section. Then a later number comes first.
+        var later =
+            step.Split('.') is [var part, var number] && int.TryParse(number, out var k)
+                ? StepOf($"{part}\\.(?:{string.Join('|', Enumerable.Range(k + 1, MostSteps))})")
+                : NoTitle();
+        return Printed(later, section, end) is { } passed && passed.CompareTo(found) < 0 ? section : found;
+    }
+
+    /// <summary>The first place from another place on, up to a page, where the text of the book is like this.</summary>
+    (int Page, int At)? Printed(Regex words, (int Page, int At) from, int end)
+    {
+        for (var n = from.Page; n < end; n++)
         {
-            var text = doc.Text[n] ?? "";
-            if (title.Match(text) is { Success: true } m)
-                return (n, step is null ? m.Index : Math.Max(m.Index, text.IndexOf($"\n{step}", m.Index, StringComparison.Ordinal)));
+            var skip = n == from.Page ? from.At : 0;
+            if (words.Match((doc.Text[n] ?? "")[skip..]) is { Success: true } m)
+                return (n, skip + m.Index);
         }
         return null;
+    }
+
+    static Regex StepOf(string number) => new($@"^\s*{number}(?!\.?\d)", RegexOptions.Multiline);
+
+    static Regex TitleOf(Chapter chapter)
+    {
+        var words = Ranking.Terms(chapter.Title);
+        // NOTE: a slash in a scanned title is often recognised as an l, as in "chartldiagram".
+        return words.Count == 0 ? NoTitle() : new(string.Join(@"[\WlI|]+(?:\w+\W+){0,2}?", words.Select(Regex.Escape)), RegexOptions.IgnoreCase);
+    }
+
+    /// <summary>The parts of the book around a page, from the largest to the smallest. Exercise 2.3 is in section 2, even when section 3 starts on the same page.</summary>
+    List<Chapter> PathTo(int page, string? step)
+    {
+        var path = new List<Chapter>();
+        var level = Chapters;
+        while (level.LastOrDefault(c => c.Page <= page) is { } last)
+        {
+            var numbered =
+                last.Inside.Count == 0 && step is not null ? level.LastOrDefault(c => c.Page <= page && c.Title.StartsWith($"{step.Split('.')[0]} ")) : null;
+            path.Add(numbered ?? last);
+            level = last.Inside;
+        }
+        return path;
     }
 
     static IEnumerable<Chapter> All(IEnumerable<Chapter> chapters) => chapters.SelectMany(c => All(c.Inside).Prepend(c));

@@ -15,7 +15,8 @@ public abstract class CommandLine(string id, string name, string command, string
 
     public override string Id => id;
     public override string Name => name;
-    public override string Privacy => $"Your question goes to {company} with the pages it is about, your annotations on them and a picture of one, on your own plan.";
+    public override string Privacy =>
+        $"Your question goes to {company} with the pages it is about, your annotations on them and a picture of one, on your own plan.";
     public override bool IsLocal => false;
     public override string Away => $"No {name}";
     public override int Room => 4;

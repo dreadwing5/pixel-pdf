@@ -15,7 +15,7 @@ public sealed class LocalServer : Helper
         RoomToThink = 4;
 
     readonly HttpClient http = new() { Timeout = TimeSpan.FromMinutes(5) };
-    string offered = "";
+    List<string> all = [];
     bool blind;
 
     public override string Id => "server";
@@ -26,7 +26,7 @@ public sealed class LocalServer : Helper
             : "This address is not in your own network. Your question, the pages it is about and a picture of one go there.";
     public override bool IsLocal => IsNear(Store.Settings.Server);
     public override string Away => "Model off";
-    public override string UsualModel => offered;
+    public override string UsualModel => all.FirstOrDefault() ?? "";
 
     static string Address(string path) => $"{Store.Settings.Server.TrimEnd('/')}/{path}";
 
@@ -44,7 +44,7 @@ public sealed class LocalServer : Helper
             || ip.AddressFamily == AddressFamily.InterNetwork && (b[0] == 10 || b[0] == 192 && b[1] == 168 || b[0] == 172 && b[1] is >= 16 and < 32);
     }
 
-    public override void Reset() => (offered, blind) = ("", false);
+    public override void Reset() => (all, blind) = ([], false);
 
     public override async Task<string?> Connect(CancellationToken stop)
     {
@@ -53,7 +53,7 @@ public sealed class LocalServer : Helper
         try
         {
             using var json = JsonDocument.Parse(await http.GetStringAsync(Address("models"), limit.Token));
-            offered = json.RootElement.GetProperty("data").EnumerateArray().Select(m => m.GetProperty("id").GetString()).FirstOrDefault() ?? "";
+            all = [.. json.RootElement.GetProperty("data").EnumerateArray().Select(m => m.GetProperty("id").GetString() ?? "")];
             return Model == "" ? "The server has no model loaded." : null;
         }
         catch (Exception e)
@@ -64,6 +64,8 @@ public sealed class LocalServer : Helper
             return $"No model answers at {Store.Settings.Server}. Start its server, or change the address in the settings.";
         }
     }
+
+    public override async Task<List<string>> Models(CancellationToken stop) => await Connect(stop) is null ? all : [];
 
     static JsonObject Says(Message m)
     {

@@ -3,8 +3,8 @@ using static PixelPdf.Pdf.Native;
 
 namespace PixelPdf.Pdf;
 
-/// <summary>A printed line. Start and End are positions in the page's text.</summary>
-public sealed record Line(string Text, Area Place, int Start, int End);
+/// <summary>A printed line. Start and End are positions in the page's text, Tall is the height of its first letter.</summary>
+public sealed record Line(string Text, Area Place, double Tall, int Start, int End);
 
 /// <summary>The letters of a page and where each one stands. Letters without a place, such as line breaks, have an empty area.</summary>
 public sealed class PageText(string text, float[] boxes)
@@ -62,7 +62,7 @@ public sealed class PageText(string text, float[] boxes)
         void Close(int end)
         {
             if (start >= 0 && text[start..end].Trim() is { Length: > 0 } words)
-                all.Add(new(words, place, start, end));
+                all.Add(new(words, place, BoxOf(start).Height, start, end));
             start = -1;
         }
         for (var i = 0; i < Length; i++)

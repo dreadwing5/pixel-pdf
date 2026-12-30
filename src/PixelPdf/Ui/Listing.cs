@@ -43,8 +43,11 @@ sealed class Listing<T>
     /// <summary>Scrolls an item into view.</summary>
     public Action<int> Show { get; }
 
-    public void Set(IReadOnlyList<T> all)
+    /// <summary>Shows other items. The same ones are left as they are, so the reader's place is kept, unless they have to be drawn anew.</summary>
+    public void Set(IReadOnlyList<T> all, bool anew = false)
     {
+        if (!anew && all.SequenceEqual(items))
+            return;
         var before = (uint)items.Count;
         items = all;
         places.Splice(0, before, [.. all.Select(_ => "")]);

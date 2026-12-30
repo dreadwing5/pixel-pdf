@@ -157,6 +157,24 @@ static unsafe partial class Native
     public static extern int FPDF_SaveAsCopy(nint doc, FileWrite* target, uint flags);
 
     [DllImport(Lib)]
+    public static extern int FPDFPage_CountObjects(nint page);
+
+    [DllImport(Lib)]
+    public static extern nint FPDFPage_GetObject(nint page, int index);
+
+    [DllImport(Lib)]
+    public static extern int FPDFPageObj_GetType(nint item);
+
+    [DllImport(Lib)]
+    public static extern int FPDFPageObj_GetBounds(nint item, out float left, out float bottom, out float right, out float top);
+
+    [DllImport(Lib)]
+    public static extern int FPDFFormObj_CountObjects(nint form);
+
+    [DllImport(Lib)]
+    public static extern nint FPDFFormObj_GetObject(nint form, uint index);
+
+    [DllImport(Lib)]
     public static extern nint FPDFPage_CreateAnnot(nint page, int subtype);
 
     [DllImport(Lib)]

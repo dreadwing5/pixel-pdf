@@ -91,6 +91,11 @@ public static class Store
 
     public static string StudyOf(string key, int page) => System.IO.Path.Combine(StudyFolder(key), $"{page + 1:0000}.json");
 
+    /// <summary>Where the words are kept that were recognised on scanned pages.</summary>
+    public static string ScanFolder(string key) => System.IO.Path.Combine(Folder, "scans", key);
+
+    public static string ScanOf(string key, int page) => System.IO.Path.Combine(ScanFolder(key), $"{page + 1:0000}.txt");
+
     public static void SaveSettings() => Write(SettingsFile, Settings, Shapes.Default.Settings);
 
     public static void SaveBooks() => Write(BooksFile, Books, Shapes.Default.DictionaryStringBook);
@@ -112,11 +117,14 @@ public static class Store
         }
     }
 
-    public static void Write<T>(string file, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> shape)
+    public static void Write<T>(string file, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> shape) =>
+        Write(file, JsonSerializer.Serialize(value, shape));
+
+    public static void Write(string file, string text)
     {
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)!);
         var fresh = file + ".new";
-        File.WriteAllText(fresh, JsonSerializer.Serialize(value, shape));
+        File.WriteAllText(fresh, text);
         File.Move(fresh, file, true);
     }
 }

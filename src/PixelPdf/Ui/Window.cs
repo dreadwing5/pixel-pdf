@@ -457,7 +457,7 @@ public sealed class Window : ICommands
     async Task IndexAgain(Book book)
     {
         const string Body =
-            "Reading the text again takes seconds. Having Qwen look at every page again takes much longer, and replaces its tips and picture notes.";
+            "Reading the text again takes seconds, or some minutes for a scanned book. Having Qwen look at every page again takes much longer, and replaces its tips and picture notes.";
         var answer = await Dialogs.Choose(frame, "Index again", Body, null, "text", ("pictures", "Text and pictures"), ("text", "Only text"));
         if (answer == Dialogs.Cancel || await Dialogs.Open(frame, book.Path) is not { } open)
             return;

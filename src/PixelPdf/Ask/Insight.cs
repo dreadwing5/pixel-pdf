@@ -1,22 +1,20 @@
 using System.Text.RegularExpressions;
 using PixelPdf.Data;
 using PixelPdf.Pdf;
+using PixelPdf.Scans;
 
 namespace PixelPdf.Ask;
 
 /// <summary>What is known about a whole book once its pages were read: printed page numbers, contents, captions and an index of what each page is about.</summary>
 public sealed partial class Insight(Document doc)
 {
-    const double Edge = 0.12,
-        SameRow = 5,
-        Indent = 8,
-        MinShareOfPage = 0.4,
-        MinRising = 0.8;
+    const double Edge = 0.12;
     const int Neighbours = 3,
         LongestGap = 7,
         FirstPages = 40,
         MinRows = 5,
-        MostNumberLines = 3;
+        MostNumberLines = 3,
+        ScansBetweenLooks = 20;
     const string Things = @"Figure|Fig\.|Table|Exercise|Example|Listing|Box|Diagram|Map|Chart|Problem|Theorem",
         Many = @"(\d{1,3}(?:[.\-–]\d{1,3})*)";
 
@@ -27,7 +25,7 @@ public sealed partial class Insight(Document doc)
     private static partial Regex NumberAtEnd();
 
     [GeneratedRegex($@"^({Things})\s*{Many}(?!\d)\s*([:.–—-]?)\s*(\P{{Ll}}.*)?$")]
-    private static partial Regex Caption();
+    private static partial Regex CaptionLine();
 
     [GeneratedRegex(@"^(\d{1,2}\.\d{1,2})(?![\d.%])\s*(?:$|\d{0,2}\s*\p{Lu})")]
     private static partial Regex Step();
@@ -47,22 +45,17 @@ public sealed partial class Insight(Document doc)
     [GeneratedRegex(@"\bhttps?://[^\s<>""()\[\]{}]+[^\s<>""()\[\]{}.,;:!?'’]")]
     private static partial Regex WebAddress();
 
-    [GeneratedRegex(@"^(?<title>.*?\p{L}{2}.*?)[\s.·•…_]*(?<![\d.,])(?<page>\d{1,4})$")]
-    private static partial Regex PrintedRow();
-
-    [GeneratedRegex(@"^\d+[.\-]\d")]
-    private static partial Regex SubNumber();
-
-    [GeneratedRegex(@"^(chapter|part|unit|module|lesson|appendix)\b|^\d+[.:)]?\s*\p{L}", RegexOptions.IgnoreCase)]
-    private static partial Regex MainNumber();
-
     [GeneratedRegex(@"^(?:chapter|unit|module|lesson)?\s*(\d{1,3})\b(?![.\-]\d)", RegexOptions.IgnoreCase)]
     private static partial Regex ChapterNumber();
 
-    readonly Dictionary<int, (HashSet<int> Alone, HashSet<int> Mixed)> numbers = [];
-    readonly Dictionary<string, (int Page, double Y, string Text, bool Marked)> captions = [];
-    readonly Dictionary<string, List<int>> steps = [];
-    readonly Dictionary<int, List<Line>> front = [];
+    /// <summary>What was found on one page. Numbers are how far a printed number is ahead of the page's place in the PDF.</summary>
+    sealed record Facts(HashSet<int> Alone, HashSet<int> Mixed, List<(string Name, Caption At)> Captions, List<string> Steps, List<Line> Lines);
+
+    sealed record Caption(int Page, double Y, bool Marked);
+
+    readonly Facts?[] facts = new Facts?[doc.Count];
+    Dictionary<string, Caption> captions = [];
+    Dictionary<string, List<int>> steps = [];
     Dictionary<string, int> labels = Labelled(doc);
 
     public Ranking Pages { get; } = new();
@@ -75,46 +68,74 @@ public sealed partial class Insight(Document doc)
     {
         lock (Studies)
             Studies.Clear();
-        captions.Clear();
-        steps.Clear();
-        numbers.Clear();
-        front.Clear();
+        Array.Clear(facts);
         Pages.Clear();
         (Read, Ready) = (0, false);
     }
 
-    /// <summary>Reads every page once, behind all other work, starting from nothing.</summary>
+    /// <summary>
+    /// Reads every page once, behind all other work, starting from nothing. Pages with text come first and take seconds for a
+    /// whole book. The words on scanned pages are then recognised, which takes about a second for each.
+    /// </summary>
     public async Task Gather(Action<int> progress, CancellationToken stop)
     {
         Forget();
+        async Task Learned(int n, PageText text)
+        {
+            await Task.Run(() => Learn(n, text), stop);
+            Read++;
+            progress(Read);
+        }
+        var scanned = new List<int>();
         for (var n = 0; n < doc.Count; n++)
         {
             stop.ThrowIfCancellationRequested();
             try
             {
-                var page = n;
                 var info = await doc.Look(n, Rank.Background);
-                await Task.Run(() => Learn(page, info.Text), stop);
+                if (info.InPicture && Known(n) is { } pieces)
+                    info = await doc.Recognised(n, Piece.Together(pieces));
+                if (info.InPicture)
+                    scanned.Add(n);
+                else
+                    await Learned(n, info.Text);
             }
             catch (InvalidDataException)
             {
                 doc.Text[n] = "";
                 doc.Marks[n] ??= [];
+                Read++;
             }
-            Read = n + 1;
+        }
+        await Publish();
+        if (scanned.Count == 0)
+            return;
+        var recognised = 0;
+        await foreach (var (n, pieces) in ScanReader.Read(doc, scanned, stop))
+        {
+            Store.Write(Store.ScanOf(doc.Key, n), Piece.Write(pieces));
+            await Learned(n, (await doc.Recognised(n, Piece.Together(pieces))).Text);
+            // NOTE: a scan takes minutes, so its contents list is shown as soon as the first pages are recognised.
+            if (++recognised % ScansBetweenLooks == 0)
+                await Publish();
+        }
+        await Publish();
+
+        async Task Publish()
+        {
+            await Task.Run(Finish, stop);
+            Ready = true;
             progress(Read);
         }
-        await Task.Run(Finish, stop);
-        Ready = true;
-        progress(Read);
     }
+
+    /// <summary>The words that were recognised on a page at an earlier time.</summary>
+    List<Piece>? Known(int n) => Store.ScanOf(doc.Key, n) is var file && File.Exists(file) ? Piece.Read(File.ReadAllText(file)) : null;
 
     void Learn(int n, PageText text)
     {
         var lines = text.Lines();
         var height = doc.Sizes[n].H;
-        if (n < FirstPages)
-            front[n] = lines;
         var edge = lines.Where(l => l.Place.MiddleY < height * Edge || l.Place.MiddleY > height * (1 - Edge)).ToList();
         var alone = new HashSet<int>();
         var mixed = new HashSet<int>();
@@ -123,23 +144,18 @@ public sealed partial class Insight(Document doc)
                 alone.Add(int.Parse(l.Text) - n);
             else if (NumberAtEnd().Match(l.Text) is { Success: true } m)
                 mixed.Add(int.Parse(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value) - n);
-        numbers[n] = (alone, mixed);
-        foreach (var l in lines)
-            if (
-                Caption().Match(l.Text) is { Success: true } m
-                && (m.Groups[3].Length > 0 || m.Groups[4].Success)
-                && Name(m) is var key
-                && (!captions.TryGetValue(key, out var old) || m.Groups[3].Length > 0 && !old.Marked)
-            )
-                captions[key] = (n, l.Place.Y0, l.Text, m.Groups[3].Length > 0);
-        foreach (var l in lines)
-            if (Step().Match(l.Text) is { Success: true } m)
-            {
-                if (!steps.TryGetValue(m.Groups[1].Value, out var at))
-                    steps[m.Groups[1].Value] = at = [];
-                if (!at.Contains(n))
-                    at.Add(n);
-            }
+        facts[n] = new(
+            alone,
+            mixed,
+            [
+                .. lines
+                    .Select(l => (l.Place.Y0, Match: CaptionLine().Match(l.Text)))
+                    .Where(l => l.Match.Success && (l.Match.Groups[3].Length > 0 || l.Match.Groups[4].Success))
+                    .Select(l => (Name(l.Match), new Caption(n, l.Y0, l.Match.Groups[3].Length > 0))),
+            ],
+            [.. lines.Select(l => Step().Match(l.Text)).Where(m => m.Success).Select(m => m.Groups[1].Value).Distinct()],
+            n < FirstPages ? lines : []
+        );
         Pages.Add(n, text.Text);
         if (Store.Read(Store.StudyOf(doc.Key, n), Shapes.Default.Study) is { } known)
             Studied(n, known);
@@ -164,23 +180,45 @@ public sealed partial class Insight(Document doc)
 
     static string Name(Match m) => $"{m.Groups[1].Value.Replace("Fig.", "Figure")} {m.Groups[2].Value.Replace('–', '-')}".ToLowerInvariant();
 
+    /// <summary>Puts together what is known about the pages so far. The window reads the results meanwhile, so each is replaced as a whole.</summary>
     void Finish()
     {
-        if (!doc.HasLabels && Printed() is { Count: > 0 } found)
-            doc.NamePages([.. Enumerable.Range(0, doc.Count).Select(n => found.TryGetValue(n, out var p) ? $"{p}" : $"[{n + 1}]")]);
+        if (!doc.HasLabels && Printed() is { Count: > 0 } printed)
+        {
+            // NOTE: while a scan is still being recognised, the pages to come are taken to count on, so its contents list works already.
+            var last = printed.Keys.Max();
+            for (var n = last + 1; n < doc.Count; n++)
+                if (facts[n] is null)
+                    printed[n] = printed[last] + n - last;
+            doc.NamePages([.. Enumerable.Range(0, doc.Count).Select(n => printed.TryGetValue(n, out var p) ? $"{p}" : $"[{n + 1}]")]);
+        }
         labels = Labelled(doc);
-        if (Chapters.Count == 0)
-            Chapters = FromPrintedList();
-        front.Clear();
-        numbers.Clear();
+        captions = facts
+            .OfType<Facts>()
+            .SelectMany(f => f.Captions)
+            .GroupBy(c => c.Name)
+            .ToDictionary(g => g.Key, g => (g.FirstOrDefault(c => c.At.Marked) is { At: not null } marked ? marked : g.First()).At);
+        steps = facts
+            .SelectMany((f, n) => (f?.Steps ?? []).Select(s => (Name: s, Page: n)))
+            .GroupBy(s => s.Name)
+            .ToDictionary(g => g.Key, g => g.Select(s => s.Page).ToList());
+        if (doc.Chapters.Count == 0)
+        {
+            var found = PrintedContents.Read(facts.Take(FirstPages).OfType<Facts>().Select(f => f.Lines), number =>
+                labels.TryGetValue($"{number}", out var page) ? page : null
+            );
+            // NOTE: the window draws the list anew when it is another one, which loses the reader's place in it.
+            if (!All(found).Select(c => (c.Title, c.Page)).SequenceEqual(All(Chapters).Select(c => (c.Title, c.Page))))
+                Chapters = found;
+        }
     }
 
     /// <summary>The page numbers printed on the pages. A number counts when neighbouring pages run on from it; gaps are filled only between two that agree.</summary>
     Dictionary<int, int> Printed()
     {
-        Dictionary<int, int> By(Func<(HashSet<int> Alone, HashSet<int> Mixed), IEnumerable<int>> pick)
+        Dictionary<int, int> By(Func<Facts, IEnumerable<int>> pick)
         {
-            var seen = numbers.ToDictionary(p => p.Key, p => pick(p.Value).ToHashSet());
+            var seen = facts.Select((f, n) => (Page: n, Facts: f)).Where(f => f.Facts is not null).ToDictionary(f => f.Page, f => pick(f.Facts!).ToHashSet());
             int Support(int n, int drift) =>
                 Enumerable.Range(n - Neighbours, 2 * Neighbours + 1).Count(m => seen.TryGetValue(m, out var s) && s.Contains(drift));
             return seen.Where(s => s.Value.Count > 0)
@@ -189,7 +227,7 @@ public sealed partial class Insight(Document doc)
                 .ToDictionary(s => s.Key, s => s.Drift);
         }
         var good = By(n => n.Alone);
-        if (good.Count < doc.Count / 4)
+        if (good.Count < facts.Count(f => f is not null) / 4)
             good = By(n => n.Alone.Concat(n.Mixed));
         if (good.Count < Math.Min(MinRows, doc.Count))
             return [];
@@ -202,52 +240,6 @@ public sealed partial class Insight(Document doc)
         }
         var pages = good.Where(g => g.Key + g.Value > 0).ToDictionary(g => g.Key, g => g.Key + g.Value);
         return pages.Values.Distinct().Count() == pages.Count && pages.Any(p => p.Value != p.Key + 1) ? pages : [];
-    }
-
-    /// <summary>For a PDF without bookmarks: the contents list printed at the front.</summary>
-    List<Chapter> FromPrintedList()
-    {
-        var rows = new List<(string Title, int Page, double X)>();
-        var numbered = doc.Labels.Select((l, i) => (l, i)).Where(l => int.TryParse(l.l, out _)).ToDictionary(l => int.Parse(l.l), l => l.i);
-        foreach (var (n, lines) in front.OrderBy(f => f.Key))
-        {
-            var joined = new List<(string Text, double X)>();
-            Line? last = null;
-            foreach (var l in lines)
-            {
-                if (last is not null && Math.Abs(l.Place.MiddleY - last.Place.MiddleY) < SameRow && l.Place.X0 >= last.Place.X1 - 2)
-                    joined[^1] = ($"{joined[^1].Text} {l.Text}", joined[^1].X);
-                else
-                    joined.Add((l.Text, l.Place.X0));
-                last = l;
-            }
-            var hits = joined
-                .Select(r => (r.X, Row: PrintedRow().Match(r.Text)))
-                .Where(r => r.Row.Success)
-                .Select(r => (Title: r.Row.Groups["title"].Value.Trim(' ', '.', '·', '…', '_'), Page: int.Parse(r.Row.Groups["page"].Value), r.X))
-                .ToList();
-            if (
-                hits.Count < MinRows
-                || hits.Count < joined.Count * MinShareOfPage
-                || hits.Zip(hits.Skip(1)).Count(p => p.Second.Page >= p.First.Page) < (hits.Count - 1) * MinRising
-            )
-            {
-                if (rows.Count > 0)
-                    break;
-                continue;
-            }
-            rows.AddRange(hits.Where(h => numbered.ContainsKey(h.Page)).Select(h => (h.Title, numbered[h.Page], h.X)));
-        }
-        var all = new List<Chapter>();
-        if (rows.Count < MinRows)
-            return all;
-        var edge = rows.Min(r => r.X);
-        foreach (var (title, page, x) in rows)
-            if (all.Count == 0 || !SubNumber().IsMatch(title) && (MainNumber().IsMatch(title) || x < edge + Indent))
-                all.Add(new(title, page, 0, []));
-            else
-                all[^1].Inside.Add(new(title, page, 0, []));
-        return all;
     }
 
     static Dictionary<string, int> Labelled(Document doc) =>
@@ -301,10 +293,11 @@ public sealed partial class Insight(Document doc)
         return null;
     }
 
+    static IEnumerable<Chapter> All(IEnumerable<Chapter> chapters) => chapters.SelectMany(c => All(c.Inside).Prepend(c));
+
     /// <summary>The title of the smallest part of the book that a page is in.</summary>
     public string SectionOf(int page)
     {
-        static IEnumerable<Chapter> All(IEnumerable<Chapter> chapters) => chapters.SelectMany(c => All(c.Inside).Prepend(c));
         return All(Chapters).LastOrDefault(c => c.Page <= page)?.Title ?? "";
     }
 

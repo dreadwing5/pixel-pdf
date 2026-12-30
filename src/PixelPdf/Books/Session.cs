@@ -85,8 +85,13 @@ public sealed class Session
         {
             if (!File.Exists(Store.Cover(Doc.Key)))
                 await MakeCover();
-            if (again == true && Directory.Exists(Store.StudyFolder(Doc.Key)))
-                Directory.Delete(Store.StudyFolder(Doc.Key), true);
+            if (again is not null)
+            {
+                Forget(Store.ScanFolder(Doc.Key));
+                await Doc.ForgetRecognised();
+            }
+            if (again == true)
+                Forget(Store.StudyFolder(Doc.Key));
             if (!Insight.Ready || again is not null)
                 await Insight.Gather(_ => Prepared?.Invoke(), token);
             again = null;
@@ -98,6 +103,12 @@ public sealed class Session
             Problem = e.Message;
             Tell(Stage.Ready);
         }
+    }
+
+    static void Forget(string folder)
+    {
+        if (Directory.Exists(folder))
+            Directory.Delete(folder, true);
     }
 
     async Task Study(CancellationToken token)

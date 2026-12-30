@@ -9,7 +9,8 @@ public sealed record Chapter(string Title, int Page, double Y, List<Chapter> Ins
 
 public sealed record Jump(Area[] Places, int? Page, double Y, string? Address);
 
-public sealed record PageInfo(PageText Text, List<Jump> Jumps);
+/// <summary>What a page holds. InPicture means that its words are only a picture, and were not recognised yet.</summary>
+public sealed record PageInfo(PageText Text, List<Jump> Jumps, bool InPicture);
 
 public enum Field
 {
@@ -38,6 +39,7 @@ public sealed class Document
     readonly LinkedList<(int Page, nint Handle)> open = new();
     readonly Dictionary<int, PageInfo> infos = [];
     readonly Queue<int> infoOrder = new();
+    readonly Dictionary<int, PageText> recognised = [];
     (long Size, DateTime Changed) onDisk;
     int formFocus = -1;
     bool closed;
@@ -242,7 +244,7 @@ public sealed class Document
             throw new OperationCanceledException();
         var page = Page(n);
         var map = Map(page);
-        var text = PageText.Read(page, map);
+        var text = recognised.GetValueOrDefault(n) ?? PageText.Read(page, map);
         Text[n] = text.Text;
         if (Marks[n] is null)
         {
@@ -258,7 +260,11 @@ public sealed class Document
             }
             Marks[n] = all;
         }
-        var info = new PageInfo(text, Jumps(page, n, map));
+        var info = new PageInfo(
+            text,
+            Jumps(page, n, map),
+            !recognised.ContainsKey(n) && Pictures.HoldTheText(page, text.Text, new(0, 0, Sizes[n].W, Sizes[n].H), map)
+        );
         lock (infos)
         {
             if (infos.TryAdd(n, info))
@@ -268,6 +274,29 @@ public sealed class Document
         }
         return info;
     }
+
+    /// <summary>
+    /// Puts the words recognised in the picture of a page in place of its own text, unless the file has more of them.
+    /// They are not written into the PDF.
+    /// </summary>
+    public Task<PageInfo> Recognised(int n, PageText text) => Engine.Run(Rank.Background, () =>
+        {
+            var own = Info(n).Text;
+            recognised[n] = text = text.Length > own.Length ? text : own;
+            lock (infos)
+                infos.Remove(n);
+            Marks[n] = [.. (Marks[n] ?? []).Select(m => Deeds.Name(m, text))];
+            return Info(n);
+        });
+
+    /// <summary>Goes back to the text in the file, so that pictures of text are recognised again.</summary>
+    public Task ForgetRecognised() => Engine.Run(Rank.Background, () =>
+        {
+            foreach (var n in recognised.Keys)
+                lock (infos)
+                    infos.Remove(n);
+            recognised.Clear();
+        });
 
     unsafe List<Jump> Jumps(nint page, int n, PageMap map)
     {

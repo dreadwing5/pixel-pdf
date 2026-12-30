@@ -28,7 +28,7 @@ sealed class Side
     /// <summary>A row of a list, or the name of the chapter over the rows that follow.</summary>
     sealed record Row(string Heading, int Page = -1, double Y = 0, string Label = "", string Text = "", Mark? Mark = null);
 
-    sealed record ContentsRow(Chapter Chapter, int Level);
+    sealed record ContentsRow(Chapter Chapter, int Level, string Label);
 
     static readonly (string Name, Func<Mark, bool> Fits)[] Filters =
     [
@@ -135,7 +135,7 @@ sealed class Side
         {
             foreach (var chapter in chapters)
             {
-                all.Add(new(chapter, level));
+                all.Add(new(chapter, level, session.Doc.Labels[chapter.Page]));
                 Add(chapter.Inside, level + 1);
             }
         }
@@ -148,7 +148,7 @@ sealed class Side
     {
         var title = Parts.Wrapped(row.Chapter.Title, row.Level == 0 ? "strong" : "quiet");
         (title.Hexpand, title.MarginStart) = (true, Math.Clamp(row.Level - 1, 0, DeepestIndent) * IndentStep);
-        var page = Parts.Words(session!.Doc.Labels[row.Chapter.Page], "quiet");
+        var page = Parts.Words(row.Label, "quiet");
         page.Valign = Gtk.Align.Start;
         var line = Parts.Across(12, title, page);
         line.AddCssClass("item");
@@ -333,7 +333,7 @@ sealed class Side
     void ShowThumbs()
     {
         Head("Pages");
-        thumbs.Set([.. Enumerable.Range(0, session!.Doc.Count)]);
+        thumbs.Set([.. Enumerable.Range(0, session!.Doc.Count)], anew: true);
         List(thumbs.Widget, true, "");
         GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
         {

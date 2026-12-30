@@ -179,8 +179,18 @@ public sealed class Document
     }
 
     /// <summary>Draws part of a page that is width by height pixels in full. The result is BGRA, row by row.</summary>
-    public Task<byte[]> Draw(Rank rank, int n, int width, int height, int turn, bool marks, (int X, int Y, int W, int H) part, CancellationToken stop) =>
-        Engine.Run(rank, () => Paint(n, width, height, turn, marks, part), stop);
+    /// <summary>Draws part of a page. Without is an annotation that is left out, because it is in the reader's hand.</summary>
+    public Task<byte[]> Draw(
+        Rank rank,
+        int n,
+        int width,
+        int height,
+        int turn,
+        bool marks,
+        (int X, int Y, int W, int H) part,
+        CancellationToken stop,
+        string? without = null
+    ) => Engine.Run(rank, () => Paint(n, width, height, turn, marks, part, without), stop);
 
     /// <summary>
     /// Draws a whole page small. Printed letters are thinner than a dot at that size, so it is drawn larger first, and each dot is
@@ -210,12 +220,16 @@ public sealed class Document
         );
     }
 
-    unsafe byte[] Paint(int n, int width, int height, int turn, bool marks, (int X, int Y, int W, int H) part)
+    unsafe byte[] Paint(int n, int width, int height, int turn, bool marks, (int X, int Y, int W, int H) part, string? without)
     {
         if (closed)
             throw new OperationCanceledException();
         var page = Page(n);
         var pixels = GC.AllocateUninitializedArray<byte>(part.W * part.H * 4);
+        var held = without is null ? 0 : Find(page, without);
+        var hidden = held != 0 && MarkFile.IsHidden(held);
+        if (held != 0)
+            MarkFile.Hide(held, true);
         fixed (byte* at = pixels)
         {
             var bitmap = FPDFBitmap_CreateEx(part.W, part.H, Bgra, at, part.W * 4);
@@ -224,6 +238,11 @@ public sealed class Document
             if (form != 0)
                 FPDF_FFLDraw(form, bitmap, page, -part.X, -part.Y, width, height, turn, marks ? RenderNotes : 0);
             FPDFBitmap_Destroy(bitmap);
+        }
+        if (held != 0)
+        {
+            MarkFile.Hide(held, hidden);
+            FPDFPage_CloseAnnot(held);
         }
         return pixels;
     }

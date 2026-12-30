@@ -8,8 +8,11 @@ public sealed partial class Viewer
 {
     const double FloatGap = 10,
         FloatEdge = 8,
-        TextInset = 2;
-    const int CaretRoom = 4;
+        TextInset = 2,
+        PageEdge = 6,
+        NarrowestText = 60;
+    const int CaretRoom = 4,
+        CaretMargin = 24;
 
     readonly Dictionary<Gtk.Widget, (int Page, Area Place, bool Over)> floats = [];
     readonly List<(Mark? Before, Mark? After, int Version)> waiting = [];
@@ -90,7 +93,7 @@ public sealed partial class Viewer
         Choose(null);
         foreach (var step in steps.Select(way))
             Change(step.Before, step.After);
-        if (steps[0] is var first && (first.After ?? first.Before) is { } shown)
+        if (way(steps[0]) is var first && (first.After ?? first.Before) is { } shown)
             Reveal(shown.Page, shown.Bounds);
     }
 
@@ -99,7 +102,7 @@ public sealed partial class Viewer
         FinishTyping();
         foreach (var widget in floats.Keys.ToList())
             Sink(widget);
-        (anchor, head, box, stroke, chosen, moving, inField) = (null, null, null, null, null, null, false);
+        (anchor, head, box, stroke, chosen, grabbed, carried, inField) = (null, null, null, null, null, null, null, false);
         waiting.Clear();
         links.Clear();
         hits.Clear();
@@ -156,19 +159,13 @@ public sealed partial class Viewer
 
     public static bool CanColour(Mark mark) => mark.Kind != MarkKind.Other;
 
-    void Move(Mark mark, double dx, double dy)
-    {
-        var moved = Dressed(mark.Moved(dx, dy));
-        Do((mark, moved));
-        Choose(moved);
-    }
-
     /// <summary>Text from another program has no letter shapes yet. It gets them when it changes here.</summary>
-    static Mark Dressed(Mark mark)
+    Mark Dressed(Mark mark)
     {
         if (mark.Kind != MarkKind.Text || mark.Letters is not null)
             return mark;
-        var (letters, place) = Lettering.Shape(mark.Text, mark.Font == "" ? "plain" : mark.Font, mark.Size, mark.Bounds.X0 + TextInset, mark.Bounds.Y0);
+        var x = mark.Bounds.X0 + TextInset;
+        var (letters, place) = Lettering.Shape(mark.Text, mark.Font == "" ? "plain" : mark.Font, mark.Size, x, mark.Bounds.Y0, TypingWidth(mark.Page, x));
         return mark with { Letters = letters, Bounds = place };
     }
 
@@ -231,13 +228,20 @@ public sealed partial class Viewer
         Choose(null);
     }
 
-    void PressToType(int page, double x, double y)
-    {
-        if (MarkAt(page, x, y) is { Kind: MarkKind.Text } mark)
-            StartTyping(mark);
-        else
-            StartTyping(page, x, y - Choices.TextSize / 2, null);
-    }
+    /// <summary>The annotation that the page leaves out for now, because it is being typed in or carried and is drawn over the page instead.</summary>
+    string? HeldOn(int page) =>
+        (
+            typing is not null ? typingAt.Before
+            : carried is not null ? grabbed?.Mark
+            : null
+        )
+            is { } held
+        && held.Page == page
+            ? held.Id
+            : null;
+
+    /// <summary>How wide a text may get before it goes on in the next line: up to the edge of the page.</summary>
+    double TypingWidth(int page, double x) => Math.Max(NarrowestText, doc!.Sizes[page].W - PageEdge - x);
 
     void StartTyping(Mark mark)
     {
@@ -249,14 +253,21 @@ public sealed partial class Viewer
 
     void StartTyping(int page, double x, double y, Mark? before)
     {
+        x = Math.Clamp(x, 0, Math.Max(0, doc!.Sizes[page].W - PageEdge - NarrowestText));
         typingAt = (page, x, y, before);
         typing = Gtk.TextView.New();
+        typing.WrapMode = Gtk.WrapMode.WordChar;
         typing.AddCssClass("typing");
         typing.Buffer!.Text = before?.Text ?? "";
         StyleTyping();
-        typing.Buffer.OnChanged += (_, _) => FitTyping();
+        typing.Buffer.OnChanged += (_, _) =>
+        {
+            FitTyping();
+            ShowCaret();
+        };
         Float(typing, page, new(x, y, x, y), over: true);
         typing.GrabFocus();
+        Draw(page);
     }
 
     public bool IsTyping => typing is not null;
@@ -273,8 +284,36 @@ public sealed partial class Viewer
         if (typing is not { } box)
             return;
         // NOTE: a text view that floats does not ask for more room by itself while words are added.
-        box.CreatePangoLayout(box.Buffer!.Text ?? "").GetPixelSize(out var wide, out var tall);
-        box.SetSizeRequest(wide + CaretRoom, tall);
+        var layout = LayTyping(box);
+        layout.GetPixelSize(out var wide, out var tall);
+        box.SetSizeRequest(
+            layout.GetLineCount() > 1 ? Math.Max(wide, (int)Math.Ceiling(TypingWidth(typingAt.Page, typingAt.X) * Zoom)) : wide + CaretRoom,
+            tall
+        );
+    }
+
+    Pango.Layout LayTyping(Gtk.TextView box)
+    {
+        var layout = box.CreatePangoLayout(box.Buffer!.Text ?? "");
+        layout.SetWidth((int)(TypingWidth(typingAt.Page, typingAt.X) * Zoom * Pango.Constants.SCALE));
+        layout.SetWrap(Pango.WrapMode.WordChar);
+        return layout;
+    }
+
+    /// <summary>Scrolls so that what is being typed can be seen, when the page is larger than the window.</summary>
+    void ShowCaret()
+    {
+        if (typing is not { } box)
+            return;
+        var letters = (box.Buffer!.Text ?? "").EnumerateRunes().Take(box.Buffer.CursorPosition).Sum(r => r.Utf8SequenceLength);
+        LayTyping(box).IndexToPos(letters, out var caret);
+        var at = ToView(typingAt.Page, new Area(typingAt.X, typingAt.Y, typingAt.X, typingAt.Y));
+        var (x, y) = (at.X0 + (double)caret.X / Pango.Constants.SCALE, at.Y0 + (double)(caret.Y + caret.Height) / Pango.Constants.SCALE);
+        var (right, down) = (x - (ViewWidth - CaretMargin), y - (ViewHeight - CaretMargin));
+        if (right > 0 || down > 0)
+            Pan(Math.Max(0, right), Math.Max(0, down));
+        else if (x < 0)
+            Pan(x - CaretMargin, 0);
     }
 
     public void FinishTyping()
@@ -291,7 +330,7 @@ public sealed partial class Viewer
                 Do((before, null));
             return;
         }
-        var (letters, place) = Lettering.Shape(text, Choices.TextFont, Choices.TextSize, x, y);
+        var (letters, place) = Lettering.Shape(text, Choices.TextFont, Choices.TextSize, x, y, TypingWidth(page, x));
         var mark = new Mark(before?.Id ?? Mark.NewId(), page, MarkKind.Text, Choices.TextColour, place)
         {
             Text = text,
@@ -299,8 +338,15 @@ public sealed partial class Viewer
             Size = Choices.TextSize,
             Letters = letters,
         };
+        mark = Kept(mark, 0, 0);
         if (before is null || (before.Text, before.Font, before.Size, before.Colour) != (mark.Text, mark.Font, mark.Size, mark.Colour))
+        {
             Do((before, mark));
+            return;
+        }
+        // NOTE: nothing changed, but the page was drawn without it. It is painted over the page until that is drawn again.
+        waiting.Add((before, Dressed(before), versions[page] + 1));
+        Redraw(page);
     }
 
     /// <summary>Shows a widget beside a place on a page, or right over it, and keeps it there while the page moves.</summary>
@@ -338,8 +384,9 @@ public sealed partial class Viewer
                 over ? at.Y0
                 : at.Y1 + FloatGap + tall < ViewHeight ? at.Y1 + FloatGap
                 : at.Y0 - FloatGap - tall;
-            widget.MarginStart = (int)Math.Clamp(at.X0, over ? 0 : FloatEdge, Math.Max(FloatEdge, ViewWidth - wide - FloatEdge));
-            widget.MarginTop = (int)Math.Clamp(y, over ? 0 : FloatEdge, Math.Max(FloatEdge, ViewHeight - tall - FloatEdge));
+            // NOTE: what lies over a place on the page must stay there, even when it reaches past the window.
+            widget.MarginStart = (int)(over ? Math.Max(0, at.X0) : Math.Clamp(at.X0, FloatEdge, Math.Max(FloatEdge, ViewWidth - wide - FloatEdge)));
+            widget.MarginTop = (int)(over ? Math.Max(0, y) : Math.Clamp(y, FloatEdge, Math.Max(FloatEdge, ViewHeight - tall - FloatEdge)));
         }
         if (typing is not null)
             StyleTyping();

@@ -40,9 +40,9 @@ public sealed partial class Viewer
     {
         public Gtk.Picture Picture => picture;
         public Gtk.Picture? Patch;
-        public (int W, int H, int Turn, bool Marks, int Version) Drawn,
+        public (int W, int H, int Turn, bool Marks, int Version, string? Without) Drawn,
             Asked;
-        public (int X, int Y, int W, int H, int Full, int Version, bool Marks, int Turn) PatchAsked;
+        public (int X, int Y, int W, int H, int Full, int Version, bool Marks, int Turn, string? Without) PatchAsked;
         public CancellationTokenSource Stop = new(),
             StopPatch = new();
     }
@@ -399,7 +399,14 @@ public sealed partial class Viewer
             return;
         var full = Math.Max(1, places[n].W * Density) * Math.Max(1, places[n].H * Density);
         var scale = Density * Math.Min(1, Math.Sqrt(MostPixels / full));
-        var wanted = ((int)Math.Max(1, Math.Round(places[n].W * scale)), (int)Math.Max(1, Math.Round(places[n].H * scale)), Turn, ShowMarks, versions[n]);
+        var wanted = (
+            (int)Math.Max(1, Math.Round(places[n].W * scale)),
+            (int)Math.Max(1, Math.Round(places[n].H * scale)),
+            Turn,
+            ShowMarks,
+            versions[n],
+            HeldOn(n)
+        );
         if (sheet.Asked != wanted)
         {
             sheet.Asked = wanted;
@@ -413,11 +420,11 @@ public sealed partial class Viewer
             RemovePatch(sheet);
     }
 
-    async Task DrawPage(int n, Sheet sheet, (int W, int H, int Turn, bool Marks, int Version) wanted, CancellationToken stop)
+    async Task DrawPage(int n, Sheet sheet, (int W, int H, int Turn, bool Marks, int Version, string? Without) wanted, CancellationToken stop)
     {
         var from = doc!;
         var rank = OnScreen().Contains(n) ? Rank.Visible : Rank.Small;
-        var pixels = await from.Draw(rank, n, wanted.W, wanted.H, wanted.Turn, wanted.Marks, (0, 0, wanted.W, wanted.H), stop);
+        var pixels = await from.Draw(rank, n, wanted.W, wanted.H, wanted.Turn, wanted.Marks, (0, 0, wanted.W, wanted.H), stop, wanted.Without);
         if (stop.IsCancellationRequested)
             return;
         Fresh(sheet.Picture, Parts.Texture(pixels, wanted.W, wanted.H));
@@ -437,7 +444,7 @@ public sealed partial class Viewer
         if (x1 - x0 < 1 || y1 - y0 < 1)
             return;
         var part = ((int)(x0 * Density), (int)(y0 * Density), (int)Math.Ceiling((x1 - x0) * Density), (int)Math.Ceiling((y1 - y0) * Density));
-        var wanted = (part.Item1, part.Item2, part.Item3, part.Item4, full.Item1, versions[n], ShowMarks, Turn);
+        var wanted = (part.Item1, part.Item2, part.Item3, part.Item4, full.Item1, versions[n], ShowMarks, Turn, HeldOn(n));
         if (sheet.PatchAsked == wanted)
             return;
         sheet.PatchAsked = wanted;
@@ -447,7 +454,7 @@ public sealed partial class Viewer
         Parts.Go(
             async () =>
             {
-                var pixels = await doc!.Draw(Rank.Visible, n, full.Item1, full.Item2, Turn, ShowMarks, part, stop);
+                var pixels = await doc!.Draw(Rank.Visible, n, full.Item1, full.Item2, Turn, ShowMarks, part, stop, wanted.Item9);
                 if (stop.IsCancellationRequested)
                     return;
                 if (sheet.Patch is null)

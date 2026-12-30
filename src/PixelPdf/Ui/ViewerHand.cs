@@ -10,12 +10,14 @@ public sealed partial class Viewer
         SmallestArea = 12,
         ClickSlack = 4,
         WheelZoom = 1.12,
-        PixelsPerNotch = 40;
+        PixelsPerNotch = 40,
+        CarryScrollEdge = 48;
     const double MarkerWidth = 12,
         MarkerOpacity = 0.4;
     const uint EdgeScrollMs = 30,
         MiddleButton = 2;
-    const double EdgeScrollShare = 0.35;
+    const double EdgeScrollShare = 0.35,
+        CarryScrollShare = 0.8;
 
     enum Doing
     {
@@ -40,7 +42,11 @@ public sealed partial class Viewer
     (int Page, List<double> Points)? stroke;
     (int Page, double X, double Y) boxFrom;
     (int Page, Area Part)? box;
-    (double X, double Y)? moving;
+    (double X, double Y) scrolledFrom;
+
+    /// <summary>The annotation under a press that may become a drag, where on the page it was taken, and how it lies now that it is being carried.</summary>
+    (Mark Mark, double X, double Y)? grabbed;
+    Mark? carried;
     Mark? chosen;
     double pinchedFrom;
     bool inField;
@@ -115,7 +121,7 @@ public sealed partial class Viewer
         FinishTyping();
         Tool = tool;
         doing = Doing.Nothing;
-        (box, stroke) = (null, null);
+        (box, stroke, grabbed, carried) = (null, null, null, null);
         if (tool is not Tool.Select)
             ClearSelection();
         Choose(null);
@@ -146,7 +152,7 @@ public sealed partial class Viewer
                     Tool.Area or Tool.Pen => "crosshair",
                     Tool.Erase => "none",
                     Tool.Highlight => HasText(page) ? "text" : "crosshair",
-                    Tool.Text => "text",
+                    Tool.Text => Movable(page, px, py) is null ? "text" : "pointer",
                     _ when LinkAt(page, px, py) is not null || MarkAt(page, px, py) is not null => "pointer",
                     _ when doc.Known(page)?.Text.IsOver(px, py) == true => "text",
                     _ => "default",
@@ -184,7 +190,7 @@ public sealed partial class Viewer
         canvas.GrabFocus();
         if (button == MiddleButton || Tool == Tool.Pan)
         {
-            (doing, moving) = (Doing.Panning, (Left, Top));
+            (doing, scrolledFrom) = (Doing.Panning, (Left, Top));
             ShowCursor();
             return;
         }
@@ -205,6 +211,9 @@ public sealed partial class Viewer
         {
             case Tool.Select:
                 PressToSelect(page, px, py, keys);
+                break;
+            case Tool.Text when Movable(page, px, py) is { } mark:
+                Grab(mark, px, py);
                 break;
             case Tool.Highlight when HasText(page):
                 PressToSelect(page, px, py, 0);
@@ -232,9 +241,9 @@ public sealed partial class Viewer
 
     void PressToSelect(int page, double x, double y, Gdk.ModifierType keys)
     {
-        if (Tool == Tool.Select && clicks.Count == 1 && chosen is { } mark && mark.Page == page && mark.Bounds.Holds(x, y, 3) && CanMove(mark))
+        if (Tool == Tool.Select && Movable(page, x, y) is { } mark && (clicks.Count == 1 || mark.Kind == MarkKind.Text))
         {
-            (doing, moving) = (Doing.Moving, (0, 0));
+            Grab(mark, x, y);
             return;
         }
         Choose(null);
@@ -254,15 +263,50 @@ public sealed partial class Viewer
         Parts.Later(EdgeScrollMs, ScrollAtEdge);
     }
 
-    /// <summary>Scrolls on while a selection is dragged past the top or the bottom.</summary>
+    /// <summary>What a drag would move: the chosen annotation, or typed text without choosing it first. Drawings lie over the words of the book, which could not be selected otherwise.</summary>
+    Mark? Movable(int page, double x, double y) =>
+        chosen is { } mark && mark.Page == page && mark.Bounds.Holds(x, y, 3) && CanMove(mark) ? mark
+        : MarkAt(page, x, y) is { Kind: MarkKind.Text } typed ? typed
+        : null;
+
+    void Grab(Mark mark, double x, double y)
+    {
+        (doing, grabbed, carried) = (Doing.Moving, (mark, x, y), null);
+        Parts.Later(EdgeScrollMs, ScrollAtEdge);
+    }
+
+    /// <summary>Lays the annotation in hand where the pointer is, on whatever page that is.</summary>
+    void Carry(int page, double x, double y)
+    {
+        if (grabbed is not var (mark, fromX, fromY))
+            return;
+        var first = carried is null;
+        carried = Kept(Dressed(mark) with { Page = page }, x - fromX, y - fromY);
+        if (first)
+            Draw(mark.Page);
+    }
+
+    /// <summary>An annotation moved, but never past the edge of its page.</summary>
+    Mark Kept(Mark mark, double dx, double dy)
+    {
+        var ((w, h), b) = (doc!.Sizes[mark.Page], mark.Bounds);
+        return mark.Moved(Math.Clamp(dx, Math.Min(0, -b.X0), Math.Max(-b.X0, w - b.X1)), Math.Clamp(dy, Math.Min(0, -b.Y0), Math.Max(-b.Y0, h - b.Y1)));
+    }
+
+    /// <summary>Scrolls on while something is dragged to the top or the bottom.</summary>
     void ScrollAtEdge()
     {
-        if (doing != Doing.Selecting || pointer is not var (x, y))
+        if (doing is not (Doing.Selecting or Doing.Moving) || pointer is not var (x, y))
             return;
-        var beyond = y < 0 ? y : Math.Max(0, y - ViewHeight);
+        // NOTE: the lower edge of a maximised window is the edge of the screen, so nothing can be dragged past it.
+        var edge = doing == Doing.Moving && carried is not null ? CarryScrollEdge : 0;
+        var beyond =
+            y < edge ? y - edge
+            : doing == Doing.Moving && carried is null ? 0
+            : Math.Max(0, y - (ViewHeight - edge));
         if (beyond != 0)
         {
-            Pan(0, beyond * EdgeScrollShare);
+            Pan(0, beyond * (edge > 0 ? CarryScrollShare : EdgeScrollShare));
             Drag(x, y);
         }
         Parts.Later(EdgeScrollMs, ScrollAtEdge);
@@ -275,13 +319,11 @@ public sealed partial class Viewer
         var (page, px, py) = FromCanvas(Left + x, Top + y);
         switch (doing)
         {
-            case Doing.Panning when moving is var (left, top):
-                ScrollTo(left + pressed.X - x, top + pressed.Y - y);
+            case Doing.Panning:
+                ScrollTo(scrolledFrom.X + pressed.X - x, scrolledFrom.Y + pressed.Y - y);
                 break;
-            case Doing.Moving when chosen is not null:
-                var (fromPage, fx, fy) = FromCanvas(Left + pressed.X, Top + pressed.Y);
-                if (fromPage == page)
-                    moving = (px - fx, py - fy);
+            case Doing.Moving when carried is not null || !IsStill(x, y):
+                Carry(page, px, py);
                 break;
             case Doing.Selecting when clicks.Count == 1 && doc.Known(page)?.Text.Nearest(px, py) is { } at:
                 head = (page, at);
@@ -330,22 +372,30 @@ public sealed partial class Viewer
         points.AddRange([points[^2] + dx, points[^1] + dy]);
     }
 
+    bool IsStill(double x, double y) => Math.Abs(x - pressed.X) < ClickSlack && Math.Abs(y - pressed.Y) < ClickSlack;
+
     void Release(double x, double y)
     {
         if (doc is null)
             return;
-        var still = Math.Abs(x - pressed.X) < ClickSlack && Math.Abs(y - pressed.Y) < ClickSlack;
+        var still = IsStill(x, y);
         var (page, px, py) = FromCanvas(Left + x, Top + y);
         var done = doing;
         doing = Doing.Nothing;
         switch (done)
         {
-            case Doing.Moving when chosen is { } mark && moving is var (dx, dy):
-                moving = null;
-                if (!still)
-                    Move(mark, dx, dy);
-                else if (mark.Kind == MarkKind.Text)
+            case Doing.Moving when grabbed is var (mark, _, _):
+                var moved = carried;
+                (grabbed, carried) = (null, null);
+                if (moved is not null)
+                {
+                    Do((mark, moved));
+                    Choose(moved);
+                }
+                else if (mark.Kind == MarkKind.Text && (Tool == Tool.Text || chosen == mark))
                     StartTyping(mark);
+                else
+                    Choose(mark);
                 break;
             case Doing.Boxing when box is { } marked:
                 if (marked.Part.Width * Zoom >= SmallestArea && marked.Part.Height * Zoom >= SmallestArea)
@@ -373,7 +423,7 @@ public sealed partial class Viewer
                 Click(page, px, py);
                 break;
             case Doing.Nothing when Tool == Tool.Text:
-                PressToType(page, px, py);
+                StartTyping(page, px, py - Choices.TextSize / 2, null);
                 break;
         }
         ShowCursor();

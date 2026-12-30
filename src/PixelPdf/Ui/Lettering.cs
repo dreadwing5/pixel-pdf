@@ -50,24 +50,34 @@ static unsafe class Lettering
     [DllImport("libcairo.so.2")]
     static extern void cairo_path_destroy(Path* path);
 
-    public static Pango.Layout Lay(Cairo.Context on, string text, string font, double size)
+    public static Pango.Layout Lay(Cairo.Context on, string text, string font, double size, double width = 0)
     {
         var layout = PangoCairo.Functions.CreateLayout(on);
+        // NOTE: letters placed on whole dots stand unevenly in small text, and its lines would end elsewhere than while typing.
+        layout.GetContext().SetRoundGlyphPositions(false);
         var look = Pango.FontDescription.New();
         look.SetFamily(Family(font));
         look.SetAbsoluteSize(size * PangoUnits);
         layout.SetFontDescription(look);
         layout.SetText(text, -1);
+        if (width > 0)
+        {
+            layout.SetWidth((int)(width * PangoUnits));
+            layout.SetWrap(Pango.WrapMode.WordChar);
+        }
         return layout;
     }
 
-    /// <summary>The shapes of a text whose top left corner is at x and y, and the area it takes.</summary>
-    public static (Outline Letters, Area Place) Shape(string text, string font, double size, double x, double y)
+    /// <summary>The shapes of a text whose top left corner is at x and y, and the area it takes. Lines longer than a width go on below.</summary>
+    public static (Outline Letters, Area Place) Shape(string text, string font, double size, double x, double y, double most = 0)
     {
-        using var surface = new Cairo.ImageSurface(Cairo.Format.Argb32, 1, 1);
+        using var dot = new Cairo.ImageSurface(Cairo.Format.A1, 1, 1);
+        using var ruler = new Cairo.Context(dot);
+        Lay(ruler, text, font, size, most).GetPixelSize(out var width, out var height);
+        // NOTE: Cairo leaves out letters that lie further outside a surface than ten times their size, so this one has room for them all.
+        using var surface = new Cairo.ImageSurface(Cairo.Format.A1, Math.Max(1, width), Math.Max(1, height));
         using var on = new Cairo.Context(surface);
-        var layout = Lay(on, text, font, size);
-        layout.GetPixelSize(out var width, out var height);
+        var layout = Lay(on, text, font, size, most);
         PangoCairo.Functions.LayoutPath(on, layout);
         var path = cairo_copy_path(on.Handle.DangerousGetHandle());
         var steps = new System.Text.StringBuilder();

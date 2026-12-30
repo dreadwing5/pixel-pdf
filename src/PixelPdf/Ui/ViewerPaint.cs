@@ -61,9 +61,11 @@ public sealed partial class Viewer
                 PaintBadges(on, n);
         }
         foreach (var (_, after, _) in waiting)
-            if (after is not null)
+            if (after is not null && after.Id != HeldOn(after.Page))
                 PaintMark(on, after, 1);
-        if (chosen is { } mark && ShowMarks)
+        if (carried is not null)
+            PaintMark(on, carried, 1);
+        if ((carried ?? chosen) is { } mark && ShowMarks)
             PaintChosen(on, mark);
         PaintHand(on);
     }
@@ -169,13 +171,10 @@ public sealed partial class Viewer
 
     void PaintChosen(Cairo.Context on, Mark mark)
     {
-        var shown = moving is var (dx, dy) && (dx != 0 || dy != 0) ? mark.Moved(dx, dy) : mark;
-        if (shown != mark)
-            PaintMark(on, shown, 0.8);
         on.Colour(HereColour);
         on.LineWidth = 1.5;
         on.SetDash([4, 3], 0);
-        Box(on, ToView(shown.Page, shown.Bounds.Grow(3 / Zoom)));
+        Box(on, ToView(mark.Page, mark.Bounds.Grow(3 / Zoom)));
         on.Stroke();
         on.SetDash([], 0);
     }

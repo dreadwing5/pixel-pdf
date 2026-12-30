@@ -1,6 +1,6 @@
 # Pixel PDF
 
-A native Linux PDF reader in C# (.NET 10 Native AOT, GTK 4 and libadwaita through GirCore, PDFium). `README.md` explains the parts, `docs/decisions.md` why they are so.
+A native Linux PDF reader in C# (.NET 10 Native AOT, GTK 4 and libadwaita through GirCore, PDFium). `README.md` is for readers of the app and stays short, `docs/development.md` explains the parts, `docs/ai.md` how to connect an AI, `docs/decisions.md` why things are so.
 
 ## Rules from the owner
 
@@ -9,7 +9,7 @@ A native Linux PDF reader in C# (.NET 10 Native AOT, GTK 4 and libadwaita throug
 - Text only: no voice, no reading aloud.
 - Say "annotations", never "notes".
 - Scan or text is decided for each page by the app, never asked.
-- Works with any PDF. The IELTS guide is only the test book.
+- Works with any PDF. The IELTS guide is only the test book, and the README does not name it.
 - Find and ask share one small see-through panel.
 - The look follows the owner's earlier Book Guide (`../ielts-guide`): pixel icons instead of words, little text, the cat. Change neither colours nor art without asking.
 
@@ -34,7 +34,7 @@ A native Linux PDF reader in C# (.NET 10 Native AOT, GTK 4 and libadwaita throug
 - Tunable numbers are named constants, with the unit in the name or the summary.
 - Only `Engine` may call PDFium. The UI reads the lists it publishes, which are replaced, never changed.
 - `Adw.Module.Initialize()` runs before any static GTK object is made.
-- A model's words are never trusted blindly: page numbers must exist, and a "book's answer" must be printed in the key.
+- A model's words are never trusted blindly: page numbers must exist, and a "book's answer" must be printed in the key, and the reader's answer must be in their annotations.
 
 ## Make a release
 

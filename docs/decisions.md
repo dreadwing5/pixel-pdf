@@ -2,6 +2,16 @@
 
 What was chosen, why, what it costs, and when to look at it again. Newest first.
 
+## 2026-12-30: Open source under MIT
+
+**Decision.** The code is public under the MIT licence, and the package carries the licence texts of everything in it.
+
+**Why.** The owner: "let's open source everything". MIT is short, lets people do what they like, and fits the parts used.
+
+**Trade-off.** Others may sell it or close their version.
+
+**Revisit when** the owner wants changes to stay open; new versions could then use the GPL.
+
 ## 2026-12-30: A .deb package for releases
 
 **Decision.** `package.sh` builds a `.deb`, which goes into a GitHub release. `install.sh` stays for installing from the code.

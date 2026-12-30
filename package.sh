@@ -18,10 +18,12 @@ rm -f "$program"/*.dbg
 install -Dm644 "$here/install/$id.desktop" "$root/usr/share/applications/$id.desktop"
 install -Dm644 "$here/install/$id.svg" "$root/usr/share/icons/hicolor/scalable/apps/$id.svg"
 install -Dm644 "$here/install/copyright" "$docs/copyright"
+install -Dm644 "$here/LICENSE" "$docs/licences/pixel-pdf.txt"
+install -Dm644 -t "$docs/licences" "$here"/install/licences/*.txt
 mkdir -p "$root/usr/bin" "$root/DEBIAN" "$here/dist"
 ln -s ../lib/pixel-pdf/pixel-pdf "$root/usr/bin/pixel-pdf"
 
-# NOTE: these licences ask for their text to go with the program. The project knows which of the downloaded versions it uses.
+# NOTE: these licences ask for their text to go with the program. Where a download does not hold it, it is in install/licences. The project knows which of the downloaded versions it uses.
 for part in rapidocrnet skiasharp skiasharp.nativeassets.linux.nodependencies microsoft.ml.onnxruntime clipper2; do
     used=$(sed -n "s|^ *\"$part/\([^\"]*\)\": {\$|\1|Ip" "$here/src/PixelPdf/obj/project.assets.json" | head -1)
     find "$nuget/$part/$used" -maxdepth 1 -iregex '.*/\(licen[sc]e\|third-?party-?notices\).*' | while read -r file; do

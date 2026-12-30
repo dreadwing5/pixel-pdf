@@ -2,11 +2,27 @@
 
 <img src="install/dev.dreadwing5.PixelPdf.svg" width="96" alt="Pixel PDF icon">
 
-A small PDF reader for Linux. Read, annotate and fill in PDFs, see how much of a book you have really read, and ask an AI of your choice about it. Scanned books work too. It is a native program in C#: no browser, no server, no .NET to install.
+A small, native PDF reader for Linux. Draw on your PDFs, annotate them, and ask them questions with your own AI model.
 
 ![A page with annotations, in Dusk](docs/reader.png)
 
 <img src="docs/shelf.png" width="640" alt="The shelf, in Lo-fi">
+
+## Why I made it
+
+Frustration with Windows, basically. The PDF reader there sucks, and I wanted something lightweight on Linux where I can draw stuff and annotate.
+
+I also have so many PDFs downloaded from the internet. I was preparing for my IELTS with a scanned guide, and I wanted something that could scan the PDF, find the right page, and help me organize my notes and understand where they are. So that is what this is.
+
+**Bring your own model.** Use Ollama with something like Qwen if you have a good graphics card, or connect Claude Code, Codex or Antigravity (`agy`). Pixel PDF indexes your PDF and you ask it questions. Even if a page is just an image, it reads the words on it.
+
+**The whole thing is made with Claude.** I'm not taking any credit for it, this was just my idea. I asked for C# because that's my main language, so I hope you don't mind. I'll read the code once I get some time and understand how it all works. Until then, you might know more about it than I do.
+
+There are much better PDF readers out there, so try them too. This one is purely made for fun and for my own use. But the era of personalized software is here, and I'm really enjoying it: these were things I had in mind, and now they exist. I'm making it public so that anyone who finds it interesting can use it.
+
+Got a request? Just open a PR.
+
+Fuck Windows, let's open source everything.
 
 ## Install
 
@@ -44,13 +60,15 @@ F1 lists all keyboard shortcuts.
 
 ## Who answers
 
-Choose in the settings (Ctrl+,), and press "Try it" to see whether it works:
+Reading, annotating, finding words and scanned pages need no AI at all. For questions, choose first who answers, in the settings (Ctrl+,), and press "Try it" to see whether it works. Out of the box it looks for my own setup, a laptop that SSH knows as `rtx`, so you will want to change that.
 
 | Choice | What it is | Where your question goes |
 |---|---|---|
-| Ollama on the laptop | [Ollama](https://ollama.com) on another computer of yours, through SSH. The first choice | Stays with you |
+| Ollama on the laptop | [Ollama](https://ollama.com) on another computer of yours, through SSH | Stays with you |
 | Local model | Any model behind an OpenAI-style address: LM Studio, llama.cpp, vLLM, or Ollama at `http://127.0.0.1:11434/v1` | Stays with you, if the address is yours |
 | Claude Code, Codex, Antigravity | The `claude`, `codex` or `agy` command, if you have it and are signed in | To Anthropic, OpenAI or Google, on your own plan |
+
+Antigravity is the least tested: it is connected, but nobody has seen it answer yet.
 
 A question goes out with the text of the pages it is about, a picture of one of them and, when you ask about your own work, your annotations on them. The commands start in an empty folder, Claude Code and Codex without their tools and Antigravity in its sandbox, so that nothing written in a book can make them do something.
 
@@ -71,6 +89,10 @@ Progress, covers, recognised words and page studies are in `~/.local/share/pixel
 | `src/PixelPdf/Data` | Settings, progress and studies on disk |
 | `src/PixelPdf/Ui` | The windows, in GTK 4. `Viewer` is the page area, `Pixel` the cat and the scenes |
 | `tests/PixelPdf.Tests` | Tests, on small PDFs they write themselves |
+
+## Licence
+
+[MIT](LICENSE). The parts made by others keep their own licences, listed below. Their texts are in `install/licences` and in the package.
 
 ## Thanks to
 

@@ -22,7 +22,7 @@ A native Linux PDF reader in C# (.NET 10 Native AOT, GTK 4 and libadwaita throug
 
 ## Working agreements
 
-- The repo is private on GitHub (`dreadwing5/pixel-pdf`). Do not push to `main` or make it public without the owner's approval.
+- The repo is `dreadwing5/pixel-pdf` on GitHub, meant to be public: nothing personal in code, commits, pictures or issues. Do not push to `main` or change who can see it without the owner's approval.
 - Commit atomically and only when asked. Name branches `<type>/<short-description>`: `feature/`, `fix/`, `refactor/`, `chore/` or `release/`. Never merge into `main` without approval.
 - Record trade-offs in `docs/decisions.md`, newest first: the decision, why, the trade-off, when to revisit.
 - Prefer removing something over adding something.

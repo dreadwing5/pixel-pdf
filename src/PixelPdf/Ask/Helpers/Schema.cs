@@ -1,8 +1,8 @@
 using System.Text.Json.Nodes;
 
-namespace PixelPdf.Ask;
+namespace PixelPdf.Ask.Helpers;
 
-/// <summary>Describes the JSON that Qwen must answer in.</summary>
+/// <summary>Describes the JSON that a helper must answer in.</summary>
 public static class Schema
 {
     public static JsonObject Text() => new() { ["type"] = "string" };

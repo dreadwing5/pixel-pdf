@@ -2,6 +2,26 @@
 
 What was chosen, why, what it costs, and when to look at it again. Newest first.
 
+## 2026-12-30: The reader chooses who answers
+
+**Decision.** Five helpers behind one small class, `Helper`: Ollama on the laptop, any local server with an OpenAI-style address, and the commands of Claude Code, Codex and Antigravity. Only the first two study pages in the background.
+
+**Why.** The owner: "we should be able to connect with any local llm", and "our claude code or codex or agy". The commands use the plans they already pay for, so no keys are kept.
+
+**Trade-off.** A command takes 2 to 6 seconds to start and only Claude Code shows its answer while it is written. The options of the commands may change with their versions. Codex is started without the reader's own Codex settings, because those named a model that was gone.
+
+**Revisit when** a command drops one of the options in `Ask/Helpers`, or the owner wants one of them to study pages.
+
+## 2026-12-30: Scanned pages are recognised on this PC
+
+**Decision.** Each page decides for itself: few letters, or some letters over a large picture, or letters that are no real ones, mean that its words are recognised with PaddleOCR's small models. The words are kept beside the book, not in the PDF. This replaces "No text recognition for scans".
+
+**Why.** The owner's IELTS guide is a scan, so it had no contents, no search and no answer checking. Recognising is quicker and more exact than having a vision model copy each page, and needs no other computer.
+
+**Trade-off.** The program grew from 19 to 70 MB. A scan of 398 pages takes about six minutes, once, with six threads and 1.3 GB of memory meanwhile. Only Latin letters. The places of single letters are worked out from their word.
+
+**Revisit when** the owner reads books in another script, or a smaller runtime will do.
+
 ## 2026-12-30: Answers are checked against the key in a step of their own
 
 **Decision.** "What did I get wrong?" first has Qwen fill in a table of the reader's answers and the book's, and the app writes the reply from that table. A book's answer that is not printed in the key is thrown away.
@@ -31,16 +51,6 @@ What was chosen, why, what it costs, and when to look at it again. Newest first.
 **Trade-off.** Books with compressed structure grow when first saved: a 21 MB one became 43 MB, because PDFium writes that structure out in full. The other eleven books tested changed by 11% or less.
 
 **Revisit when** PDFium can write compressed object streams.
-
-## 2026-12-29: No text recognition for scans
-
-**Decision.** A scan without a text layer can be read, annotated and asked about, but its words cannot be found or selected.
-
-**Why.** "Let's keep it very smaller in general." A recogniser would be larger than the app. Qwen sees the page as a picture, so it can still answer.
-
-**Trade-off.** No search in such books beyond what the page studies say.
-
-**Revisit when** the owner adds many scans without text.
 
 ## 2026-12-29: Native Linux app in C#, GTK 4 and PDFium
 

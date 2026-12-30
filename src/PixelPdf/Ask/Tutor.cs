@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using PixelPdf.Ask.Helpers;
 using PixelPdf.Pdf;
 
 namespace PixelPdf.Ask;
@@ -10,11 +11,12 @@ public sealed record Turn(string Question, string Answer);
 /// <summary>What the reader pointed at before asking: words, or part of a page.</summary>
 public sealed record Selection(int Page, string Words, Area? Part);
 
-/// <summary>Finds the pages a question is about and has Qwen answer from them.</summary>
+/// <summary>Finds the pages a question is about and has the chosen helper answer from them.</summary>
 public sealed partial class Tutor(Document doc, string title, Insight insight, Func<int, Area?, Task<byte[]>> picture)
 {
     const int MaxContext = 7000,
         MaxPages = 4,
+        MaxPagesWithRoom = 8,
         MaxMarkedPages = 60,
         AnswerTokens = 900,
         MaxSelected = 1500,
@@ -69,16 +71,17 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
         CancellationToken stop
     )
     {
-        say("Connecting to the laptop…");
-        if (!await Qwen.Shared.Connect(stop))
-            throw new InvalidOperationException("The RTX laptop does not answer. Turn it on to ask questions. Searching still works without it.");
-        await Qwen.Shared.First(async () =>
+        var helper = Choice.ForQuestions;
+        say($"Connecting to {helper.Name}…");
+        if (await helper.Connect(stop) is { } problem)
+            throw new InvalidOperationException(problem);
+        await Choice.First(async () =>
         {
             say("Finding the right pages…");
             var mine = AboutMyWork().IsMatch(question);
             var picked = selected is not null ? [selected.Page] : Named(question, current);
             if (picked.Count == 0)
-                picked = await Matching(question, mine, before, stop);
+                picked = await Matching(helper, question, mine, before, stop);
             if (picked.Count == 0)
                 picked = [current];
             var key =
@@ -89,10 +92,10 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
                 picked = [picked[0], k.Page, .. picked.Skip(1).Where(n => n != k.Page).Take(MaxPages - 2)];
             pages(picked);
             say(key is null ? "Reading…" : "Comparing your answers with the book's…");
-            var (text, used) = await Context(picked, mine, key);
+            var (text, used) = await Context(picked, mine, key, helper.Room);
             if (key is { } from)
             {
-                var all = await Checker.Compare(question, Printed(picked[0], 0), Annotations(picked[0]), Key(from), stop);
+                var all = await Checker.Compare(helper, question, Printed(picked[0], 0), Annotations(picked[0]), Key(from), stop);
                 if (all.Count > 0)
                 {
                     write(Checker.Tell(all, doc.Labels[picked[0]], doc.Labels[from.Page]));
@@ -113,14 +116,14 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
             }
             if (string.IsNullOrWhiteSpace(question))
                 question = "Explain this in simple words.";
-            var messages = new List<System.Text.Json.Nodes.JsonObject> { Qwen.Says("system", rules) };
+            var messages = new List<Message> { new("system", rules) };
             if (before is not null)
             {
-                messages.Add(Qwen.Says("user", Cut(before.Question, MaxEarlier)));
-                messages.Add(Qwen.Says("assistant", Cut(before.Answer, MaxEarlier)));
+                messages.Add(new("user", Cut(before.Question, MaxEarlier)));
+                messages.Add(new("assistant", Cut(before.Answer, MaxEarlier)));
             }
-            messages.Add(Qwen.Says("user", ask.Append($"\n\nQuestion: {question}").ToString(), image));
-            await foreach (var piece in Qwen.Shared.Stream(messages, AnswerTokens, stop))
+            messages.Add(new("user", ask.Append($"\n\nQuestion: {question}").ToString(), image));
+            await foreach (var piece in helper.Stream(messages, AnswerTokens, stop))
                 if (piece != "")
                     write(piece);
         });
@@ -140,38 +143,40 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
         foreach (Match m in NamedChapter().Matches(question))
             if (insight.ChapterStart(int.Parse(m.Groups[1].Value)) is { } p)
                 found.AddRange(Enumerable.Range(p, MaxPages).Where(n => n < doc.Count));
-        if (found.Count == 0 && ThisPage().IsMatch(question))
-            found.Add(current);
+        if (ThisPage().IsMatch(question) && (found.Count == 0 || found.Contains(current)))
+            found.Insert(0, current);
         return [.. found.Distinct().Take(MaxPages - 1)];
     }
 
-    async Task<List<int>> Matching(string question, bool mine, Turn? before, CancellationToken stop)
+    async Task<List<int>> Matching(Helper helper, string question, bool mine, Turn? before, CancellationToken stop)
     {
-        // NOTE: a book often uses other words than the question, so Qwen adds some. They count half.
-        var more = await Qwen.Shared.Ask(
-            [
-                Qwen.Says(
-                    "user",
-                    $"List up to 8 single words to look up in the index of \"{title}\" to answer this question, in the language of the document. Include synonyms it may use. Words only, separated by spaces.\n{(before is null ? "" : $"The question before it: {before.Question}\n")}Question: {question}"
-                ),
-            ],
-            WordTokens,
-            stop
-        );
+        // NOTE: a book often uses other words than the question, so a model adds some. They count half. One that can take in many
+        // pages finds its way without them.
+        var more =
+            helper.Room > 1
+                ? before?.Question ?? ""
+                : await helper.Ask(
+                    [
+                        new(
+                            "user",
+                            $"List up to 8 single words to look up in the index of \"{title}\" to answer this question, in the language of the document. Include synonyms it may use. Words only, separated by spaces.\n{(before is null ? "" : $"The question before it: {before.Question}\n")}Question: {question}"
+                        ),
+                    ],
+                    WordTokens,
+                    stop
+                );
+        var most = helper.Room > 1 ? MaxPagesWithRoom : MaxPages;
         var best = insight
-            .Pages.Best(
-                [.. Ranking.Terms(question).Select(w => (w, 2.0)), .. Ranking.Terms(more).Take(8).Select(w => (w, 1.0))],
-                mine ? MaxMarkedPages : MaxPages
-            )
+            .Pages.Best([.. Ranking.Terms(question).Select(w => (w, 2.0)), .. Ranking.Terms(more).Take(8).Select(w => (w, 1.0))], mine ? MaxMarkedPages : most)
             .Select(p => p.Page);
-        return [.. (mine ? best.OrderByDescending(n => doc.Marks[n] is { Count: > 0 }) : best).Take(MaxPages)];
+        return [.. (mine ? best.OrderByDescending(n => doc.Marks[n] is { Count: > 0 }) : best).Take(most)];
     }
 
-    async Task<(string Text, List<string> Used)> Context(List<int> picked, bool mine, (int Page, int At)? key)
+    async Task<(string Text, List<string> Used)> Context(List<int> picked, bool mine, (int Page, int At)? key, int room)
     {
         var all = new StringBuilder();
         var used = new List<string>();
-        for (var rank = 0; rank < picked.Count && (rank == 0 || all.Length < MaxContext - 300); rank++)
+        for (var rank = 0; rank < picked.Count && (rank == 0 || all.Length < MaxContext * room - 300); rank++)
         {
             var n = picked[rank];
             var name = $"p. {doc.Labels[n]}";
@@ -195,15 +200,15 @@ public sealed partial class Tutor(Document doc, string title, Insight insight, F
             var isKey = key?.Page == n;
             if (isKey)
                 b.Append("The book's own answers. ");
-            var text = Printed(n, isKey ? key!.Value.At : 0);
-            b.AppendLine(text == "" ? "Text: none, this page is a picture." : "Text: " + Cut(text, rank == 0 ? FirstPageLetters : OtherPageLetters));
-            all.AppendLine(Cut(b.ToString(), Math.Max(400, MaxContext - all.Length)));
+            var text = Printed(n, isKey ? key!.Value.At : 0, room);
+            b.AppendLine(text == "" ? "Text: none, this page is a picture." : "Text: " + Cut(text, (rank == 0 ? FirstPageLetters : OtherPageLetters) * room));
+            all.AppendLine(Cut(b.ToString(), Math.Max(400, MaxContext * room - all.Length)));
         }
         return (all.ToString(), used);
     }
 
     /// <summary>The words printed on a page that was looked at, from a place in them.</summary>
-    string Printed(int n, int from) => Cut((doc.Text[n] ?? "")[from..].ReplaceLineEndings("\n").Trim(), FirstPageLetters);
+    string Printed(int n, int from, int room = 1) => Cut((doc.Text[n] ?? "")[from..].ReplaceLineEndings("\n").Trim(), FirstPageLetters * room);
 
     /// <summary>The answer key from a place on, which often runs on to the next page.</summary>
     string Key((int Page, int At) from) =>

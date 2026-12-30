@@ -1,14 +1,15 @@
 using System.Text;
 using System.Text.Json;
+using PixelPdf.Ask.Helpers;
 using PixelPdf.Data;
-using static PixelPdf.Ask.Schema;
+using static PixelPdf.Ask.Helpers.Schema;
 
 namespace PixelPdf.Ask;
 
 /// <summary>One of the reader's answers next to the book's own.</summary>
 public sealed record Checked(string Exercise, string Question, string ReaderWrote, string BookSays, bool Same);
 
-/// <summary>Sets the reader's answers beside the answer key. Qwen misses mistakes when it has to compare and explain in one go.</summary>
+/// <summary>Sets the reader's answers beside the answer key. A small model misses mistakes when it has to compare and explain in one go.</summary>
 public static class Checker
 {
     const int AnswerTokens = 1000;
@@ -18,16 +19,15 @@ public static class Checker
         "same" is true only if both mean the same: capitals, spaces and other spellings the key allows do not matter, but a different number, word or letter is not the same. Leave out questions the reader did not answer and questions that are not in the answer key below.
         """;
 
-    public static async Task<List<Checked>> Compare(string request, string page, string marks, string key, CancellationToken stop)
+    public static async Task<List<Checked>> Compare(Helper helper, string request, string page, string marks, string key, CancellationToken stop)
     {
         var format = Shape(
             ("answers", List(Shape(("exercise", Text()), ("question", Text()), ("reader_wrote", Text()), ("book_says", Text()), ("same", Truth()))))
         );
-        var reply = await Qwen.Shared.Ask(
-            [Qwen.Says("user", $"{Task}\n\n### The page\n{page}\n\n### The reader's list\n{marks}\n\n### The answer key\n{key}\n\n### The request\n{request}")],
+        var reply = await helper.Ask(
+            [new("user", $"{Task}\n\n### The page\n{page}\n\n### The reader's list\n{marks}\n\n### The answer key\n{key}\n\n### The request\n{request}")],
             AnswerTokens,
             stop,
-            0,
             format
         );
         try
@@ -46,7 +46,7 @@ public static class Checker
 
     static string Plain(string s) => string.Concat(s.ToLowerInvariant().Where(c => char.IsLetterOrDigit(c) || c == '.'));
 
-    /// <summary>Whether the key has this exercise and this answer. Qwen makes one up when it cannot find it.</summary>
+    /// <summary>Whether the key has this exercise and this answer. A small model makes one up when it cannot find it.</summary>
     public static bool IsPrinted(Checked a, string key) =>
         Plain(a.BookSays.Split('/')[0]) is { Length: > 0 } says
         && Plain(key).Contains(says)

@@ -58,6 +58,9 @@ public sealed class SearchTests
             var insight = new Insight(doc);
             await insight.Gather(_ => { }, default);
             Assert.Equal([2, 0], insight.StepsNamed("3.3", "how wide is the garage?", 4));
+            var tutor = new Tutor(doc, "Tides", insight, (_, _) => Task.FromResult<byte[]>([]));
+            Assert.Equal([2, 0], tutor.Named("what is exercise 3.3 about the garage?", 0));
+            Assert.Equal([0, 2], tutor.Named("what is exercise 3.3 about the garage on this page?", 0));
             await doc.Close();
         }
         finally

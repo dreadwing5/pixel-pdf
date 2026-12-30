@@ -2,7 +2,7 @@
 
 <img src="install/dev.dreadwing5.PixelPdf.svg" width="96" alt="Pixel PDF icon">
 
-A small PDF reader for Linux. Read, annotate and fill in PDFs, see how much of a book you have really read, and ask Qwen about it. It is one native program in C#: no browser, no server, no .NET to install.
+A small PDF reader for Linux. Read, annotate and fill in PDFs, see how much of a book you have really read, and ask an AI of your choice about it. Scanned books work too. It is a native program in C#: no browser, no server, no .NET to install.
 
 ![A page with annotations, in Dusk](docs/reader.png)
 
@@ -27,32 +27,37 @@ It adds Pixel PDF to the app menu and to "Open with", and `pixel-pdf file.pdf` t
 - **Ask about a part:** drag a box with the area tool, or select words, and press the speech bubble.
 - **Check your answers:** in a workbook with an answer key, ask "What did I get wrong in unit 1 exercise 3.3?".
 - **Reading tracker:** a page counts once nearly all of it was on screen, for long enough to read it. Jumping past does not count. Click the percentage to see time and correct it.
-- **Forms, links, contents, thumbnails, two pages, rotate, print, save a copy:** in the bars and the menu.
+- **Scanned books:** Pixel PDF looks at each page and decides by itself. A page with text is used as it is; on a page that is only a picture, the words are recognised on this PC. That takes about a second for each page, once, while you read. Then finding, selecting, contents and questions work as in any other book. It knows languages written in Latin letters.
+- **Contents:** from the PDF, or else from the contents list printed on its first pages.
+- **Forms, links, thumbnails, two pages, rotate, print, save a copy:** in the bars and the menu.
 
 F1 lists all keyboard shortcuts.
 
-## Qwen
+## Who answers
 
-Questions go to Qwen on another computer, through [Ollama](https://ollama.com) and SSH. Nothing goes to a cloud service. Without that computer everything else works, and page studies wait until it is back.
+Choose in the settings (Ctrl+,), and press "Try it" to see whether it works:
 
-When you add a book, its text is indexed in seconds. Then Qwen looks at each page in the background and writes down what its pictures show and which tips it gives, so those can be found and asked about too. Your questions go first. "Index again" in the menu starts over.
-
-Settings are in `~/.config/pixel-pdf/settings.json`:
-
-| Setting | Meaning | At first |
+| Choice | What it is | Where your question goes |
 |---|---|---|
-| `laptop` | SSH name of the computer that runs Ollama | `rtx` |
-| `model` | Ollama model that can see pictures | `qwen3.5:9b` |
-| `local_port` | Port on this PC for the connection | `11435` |
+| Ollama on the laptop | [Ollama](https://ollama.com) on another computer of yours, through SSH. The first choice | Stays with you |
+| Local model | Any model behind an OpenAI-style address: LM Studio, llama.cpp, vLLM, or Ollama at `http://127.0.0.1:11434/v1` | Stays with you, if the address is yours |
+| Claude Code, Codex, Antigravity | The `claude`, `codex` or `agy` command, if you have it and are signed in | To Anthropic, OpenAI or Google, on your own plan |
 
-Progress, covers and page studies are in `~/.local/share/pixel-pdf`.
+A question goes out with the text of the pages it is about, a picture of one of them and, when you ask about your own work, your annotations on them. The commands start in an empty folder, Claude Code and Codex without their tools and Antigravity in its sandbox, so that nothing written in a book can make them do something.
+
+When you add a book, its text is indexed first. Then a model looks at each page in the background and writes down what its pictures show and which tips it gives, so those can be found and asked about too. That is only ever done by the laptop or a local model, never by a company's, because it is the whole book. Your questions go first. "Index again" in the menu starts over.
+
+Settings are in `~/.config/pixel-pdf/settings.json`. One is only there: `local_port`, the port on this PC for the connection to the laptop, at first `11435`.
+
+Progress, covers, recognised words and page studies are in `~/.local/share/pixel-pdf`.
 
 ## The code
 
 | Folder | What is in it |
 |---|---|
 | `src/PixelPdf/Pdf` | PDFium: pages, text, annotations, forms, saving. All of it on one thread, `Engine` |
-| `src/PixelPdf/Ask` | Finding words and pages, talking to Qwen, checking answers |
+| `src/PixelPdf/Scans` | Recognising the words on scanned pages |
+| `src/PixelPdf/Ask` | Finding words and pages, the contents, checking answers. `Helpers` are the AIs that can answer |
 | `src/PixelPdf/Books` | The shelf, and an open book with its background work |
 | `src/PixelPdf/Data` | Settings, progress and studies on disk |
 | `src/PixelPdf/Ui` | The windows, in GTK 4. `Viewer` is the page area, `Pixel` the cat and the scenes |
@@ -60,4 +65,4 @@ Progress, covers and page studies are in `~/.local/share/pixel-pdf`.
 
 ## Thanks to
 
-[PDFium](https://pdfium.googlesource.com/pdfium/) (Apache 2.0), packaged by [bblanchon](https://github.com/bblanchon/pdfium-binaries). [GirCore](https://github.com/gircore/gir.core) (MIT) for GTK in C#. Icons from [pixelarticons](https://github.com/halfmage/pixelarticons) (MIT). Font licences are in `src/PixelPdf/Assets/fonts/LICENSE.txt`.
+[PDFium](https://pdfium.googlesource.com/pdfium/) (Apache 2.0), packaged by [bblanchon](https://github.com/bblanchon/pdfium-binaries). Recognising words: [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) models through [RapidOcrNet](https://github.com/BobLd/RapidOcrNet) (Apache 2.0), [ONNX Runtime](https://onnxruntime.ai) (MIT) and [SkiaSharp](https://github.com/mono/SkiaSharp) (MIT). [GirCore](https://github.com/gircore/gir.core) (MIT) for GTK in C#. Icons from [pixelarticons](https://github.com/halfmage/pixelarticons) (MIT). Font licences are in `src/PixelPdf/Assets/fonts/LICENSE.txt`.

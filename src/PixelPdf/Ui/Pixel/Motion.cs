@@ -34,7 +34,7 @@ sealed class Motion
         return true;
     }
 
-    /// <summary>The cat at its laptop, shown while Qwen works on an answer.</summary>
+    /// <summary>The cat at its laptop, shown while an answer is on its way.</summary>
     public static Gtk.Widget TypingCat()
     {
         const int Scale = 2;

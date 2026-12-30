@@ -20,7 +20,7 @@ sealed class Conversation(Viewer viewer)
         Widget.Empty();
     }
 
-    /// <summary>Asks Qwen and writes the answer while it arrives. Found is told which pages it reads first.</summary>
+    /// <summary>Asks the chosen helper and writes the answer while it arrives. Found is told which pages it reads first.</summary>
     public async Task Ask(Session session, string question, Selection? about, Action<int> found)
     {
         stop.Cancel();

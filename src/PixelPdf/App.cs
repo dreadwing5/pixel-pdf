@@ -1,4 +1,4 @@
-using PixelPdf.Ask;
+using PixelPdf.Ask.Helpers;
 using PixelPdf.Data;
 using PixelPdf.Ui;
 
@@ -30,7 +30,7 @@ public static class App
                 Open(path);
         };
         var result = app.RunWithSynchronizationContext([Name, .. arguments]);
-        Qwen.Shared.Dispose();
+        Choice.Reset();
         return result;
     }
 

@@ -51,6 +51,12 @@ public static class Library
         await CloseIfDone(session);
     }
 
+    public static void HelperChanged()
+    {
+        foreach (var session in Readers.Keys.ToList())
+            session.HelperChanged();
+    }
+
     static async Task CloseIfDone(Session session)
     {
         if (Readers.GetValueOrDefault(session) > 0 || session.Stage is Stage.Reading or Stage.Studying or Stage.Waiting || !Readers.Remove(session))

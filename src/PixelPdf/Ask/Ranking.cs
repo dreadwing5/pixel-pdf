@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace PixelPdf.Ask;
 
-/// <summary>Finds the pages that are about something, best first (BM25), from their text and from what Qwen wrote about their pictures.</summary>
+/// <summary>Finds the pages that are about something, best first (BM25), from their text and from what was written about their pictures.</summary>
 public sealed partial class Ranking
 {
     const double Saturation = 1.2,

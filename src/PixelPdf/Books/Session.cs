@@ -1,4 +1,5 @@
 using PixelPdf.Ask;
+using PixelPdf.Ask.Helpers;
 using PixelPdf.Data;
 using PixelPdf.Pdf;
 using PixelPdf.Ui;
@@ -17,7 +18,7 @@ public enum Stage
 
 /// <summary>
 /// An open book: its pages, what is known about them, and how far the reader is. It can be read at once, while the rest is
-/// prepared in the background: first the text of every page for searching, then what Qwen sees on each page.
+/// prepared in the background: first the text of every page for searching, then what a local model sees on each page.
 /// </summary>
 public sealed class Session
 {
@@ -61,7 +62,7 @@ public sealed class Session
         {
             Stage.Reading => $"Reading {Insight.Read} of {Doc.Count}",
             Stage.Studying => $"Studying {student.Done} of {Doc.Count}",
-            Stage.Waiting => "Laptop off",
+            Stage.Waiting => Choice.ForStudy.Away,
             Stage.Paused => "Paused",
             _ => Problem,
         };
@@ -133,6 +134,13 @@ public sealed class Session
         Book.StudyPaused = paused;
         Store.SaveBooks();
         Prepare();
+    }
+
+    /// <summary>Goes on after the reader chose another helper, when the last one could not be reached or gave up.</summary>
+    public void HelperChanged()
+    {
+        if (Stage == Stage.Waiting || Stage == Stage.Ready && student.Done < Doc.Count)
+            Prepare();
     }
 
     /// <summary>Forgets what was found out about the book and finds it out again. The pictures are only studied again when asked, because that takes long.</summary>

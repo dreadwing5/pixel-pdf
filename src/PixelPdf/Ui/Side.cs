@@ -1,4 +1,5 @@
 using PixelPdf.Ask;
+using PixelPdf.Ask.Helpers;
 using PixelPdf.Books;
 using PixelPdf.Data;
 using PixelPdf.Pdf;
@@ -217,10 +218,10 @@ sealed class Side
             all.Count > 0,
             session.Stage switch
             {
-                Stage.Waiting => "Tips appear here once Qwen has looked at the pages. The laptop is off.",
-                Stage.Paused => "Tips appear here once Qwen has looked at the pages. Studying is paused.",
+                Stage.Waiting => $"Tips appear here once the pages are studied. {Choice.ForStudy.Away}.",
+                Stage.Paused => "Tips appear here once the pages are studied. Studying is paused.",
                 Stage.Ready => "No tips in this book",
-                _ => "Tips appear here while Qwen looks at the pages",
+                _ => "Tips appear here while the pages are studied",
             }
         );
     }
@@ -295,7 +296,7 @@ sealed class Side
         }
         else
             facts.Append(
-                Parts.Wrapped(session.Stage == Stage.Ready ? "Nothing is written down about this page" : "Qwen has not looked at this page yet", "quiet")
+                Parts.Wrapped(session.Stage == Stage.Ready ? "Nothing is written down about this page" : "This page has not been studied yet", "quiet")
             );
         if (doc.Known(page) is { } info)
             foreach (

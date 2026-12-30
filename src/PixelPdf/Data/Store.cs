@@ -11,8 +11,18 @@ public sealed class Settings
 
     /// <summary>The book that was open when the app was closed. It opens again at the next start.</summary>
     public string LastBook { get; set; } = "";
+
+    /// <summary>Who answers questions: "laptop", "server", "claude", "codex" or "agy".</summary>
+    public string Helper { get; set; } = "laptop";
+
+    /// <summary>The model for each helper. Without one it uses its own choice.</summary>
+    public Dictionary<string, string> Models { get; set; } = [];
+
+    /// <summary>What SSH calls the laptop.</summary>
     public string Laptop { get; set; } = "rtx";
-    public string Model { get; set; } = "qwen3.5:9b";
+
+    /// <summary>The address of a local model.</summary>
+    public string Server { get; set; } = "http://127.0.0.1:1234/v1";
     public int LocalPort { get; set; } = 11435;
     public uint PenColour { get; set; } = 0x1a4fd6;
     public double PenWidth { get; set; } = 2;
@@ -51,7 +61,7 @@ public sealed class Book
     public bool OnShelf { get; set; } = true;
 }
 
-/// <summary>What Qwen wrote down about a page.</summary>
+/// <summary>What a helper wrote down about a page.</summary>
 public sealed record Study(string Title, string Summary, List<Tip> Tips, List<Visual> Visuals, List<string> Topics);
 
 public sealed record Tip(string Kind, string Text);

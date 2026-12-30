@@ -1,12 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using PixelPdf.Ask.Helpers;
 using PixelPdf.Data;
 using PixelPdf.Pdf;
-using static PixelPdf.Ask.Schema;
+using static PixelPdf.Ask.Helpers.Schema;
 
 namespace PixelPdf.Ask;
 
-/// <summary>Has Qwen look at every page once and write down what it shows, so pictures and tips can be found. It carries on where it stopped.</summary>
+/// <summary>Has a local model look at every page once and write down what it shows, so pictures and tips can be found. It carries on where it stopped.</summary>
 public sealed class Student(Document doc, string title, Insight insight, Func<int, Area?, Task<byte[]>> picture)
 {
     const int MaxText = 4500,
@@ -14,7 +15,7 @@ public sealed class Student(Document doc, string title, Insight insight, Func<in
         MostFailuresInARow = 4,
         MinTipWords = 4;
     const double MinTipFound = 0.8;
-    static readonly TimeSpan LaptopRetry = TimeSpan.FromMinutes(2);
+    static readonly TimeSpan Retry = TimeSpan.FromMinutes(2);
 
     public int Done
     {
@@ -45,7 +46,7 @@ public sealed class Student(Document doc, string title, Insight insight, Func<in
             ("topics", List(Text()))
         );
 
-    /// <summary>Tells through waiting whether the laptop is missing. Returns the problem that ended the work early, or nothing.</summary>
+    /// <summary>Tells through waiting whether the model cannot be reached. Returns the problem that ended the work early, or nothing.</summary>
     public async Task<string> Run(Action<bool> waiting, CancellationToken stop)
     {
         var failures = 0;
@@ -54,12 +55,12 @@ public sealed class Student(Document doc, string title, Insight insight, Func<in
             lock (insight.Studies)
                 if (insight.Studies.ContainsKey(n))
                     continue;
-            while (!await Qwen.Shared.Connect(stop))
+            while (await Choice.ForStudy.Connect(stop) is not null)
             {
                 waiting(true);
-                await Task.Delay(LaptopRetry, stop);
+                await Task.Delay(Retry, stop);
             }
-            await Qwen.Shared.WaitForQuestions(stop);
+            await Choice.WaitForQuestions(stop);
             waiting(false);
             try
             {
@@ -68,7 +69,7 @@ public sealed class Student(Document doc, string title, Insight insight, Func<in
             }
             catch (Exception e) when (e is JsonException or InvalidOperationException or HttpRequestException)
             {
-                // NOTE: many failures in a row mean Qwen itself is in trouble (a missing model, a full GPU), not the pages.
+                // NOTE: many failures in a row mean the model itself is in trouble (a missing model, a full GPU), not the pages.
                 if (++failures >= MostFailuresInARow)
                     return e.Message;
             }
@@ -80,8 +81,8 @@ public sealed class Student(Document doc, string title, Insight insight, Func<in
     {
         var words = (await doc.Look(n, Rank.Background)).Text.Text.Trim();
         var question = Prompt + words[..Math.Min(words.Length, MaxText)];
-        var reply = await Qwen.Shared.Ask([Qwen.Says("user", question, await picture(n, null))], AnswerTokens, stop, 0, Format());
-        var study = JsonSerializer.Deserialize(reply, Shapes.Default.Study) ?? throw new JsonException("Qwen's answer was empty.");
+        var reply = await Choice.ForStudy.Ask([new("user", question, await picture(n, null))], AnswerTokens, stop, Format());
+        var study = JsonSerializer.Deserialize(reply, Shapes.Default.Study) ?? throw new JsonException("The model's answer was empty.");
         study = study with { Tips = [.. study.Tips.Where(t => IsPrinted(t, words))] };
         Store.Write(Store.StudyOf(doc.Key, n), study, Shapes.Default.Study);
         insight.Studied(n, study);

@@ -8,6 +8,7 @@ A native Linux PDF reader in C# (.NET 10 Native AOT, GTK 4 and libadwaita throug
 - Two themes and no more: Dusk (light) and Lo-fi (dark).
 - Text only: no voice, no reading aloud.
 - Say "annotations", never "notes".
+- Scan or text is decided for each page by the app, never asked.
 - Works with any PDF. The IELTS guide is only the test book.
 - Find and ask share one small see-through panel.
 - The look follows the owner's earlier Book Guide (`../ielts-guide`): pixel icons instead of words, little text, the cat. Change neither colours nor art without asking.
@@ -17,7 +18,7 @@ A native Linux PDF reader in C# (.NET 10 Native AOT, GTK 4 and libadwaita throug
 - Never test on a real book. Copy it, and give the app its own `XDG_CONFIG_HOME` and `XDG_DATA_HOME`.
 - Never commit a book. `.gitignore` keeps PDFs out.
 - `Document.Save` writes a whole new file, opens it to check it, and only then puts it in place. Keep it that way.
-- Never put a book's text, name or annotations anywhere but on this PC and the owner's own laptop.
+- A book's text, name or annotations stay on this PC and the owner's own laptop. The only way out is a question the reader asks after choosing Claude Code, Codex or Antigravity in the settings. Page studies never go there. Do not test those with a real book: `tests` and your own sample are for that.
 
 ## Working agreements
 
@@ -33,7 +34,7 @@ A native Linux PDF reader in C# (.NET 10 Native AOT, GTK 4 and libadwaita throug
 - Tunable numbers are named constants, with the unit in the name or the summary.
 - Only `Engine` may call PDFium. The UI reads the lists it publishes, which are replaced, never changed.
 - `Adw.Module.Initialize()` runs before any static GTK object is made.
-- Qwen's words are never trusted blindly: page numbers must exist, and a "book's answer" must be printed in the key.
+- A model's words are never trusted blindly: page numbers must exist, and a "book's answer" must be printed in the key.
 
 ## Check a change
 

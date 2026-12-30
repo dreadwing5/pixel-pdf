@@ -5,22 +5,25 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using PixelPdf.Data;
 
-namespace PixelPdf.Ask;
+namespace PixelPdf.Ask.Helpers;
 
-/// <summary>Talks to Qwen in Ollama on the RTX laptop, through a private SSH tunnel that is opened when needed.</summary>
-public sealed class Qwen : IDisposable
+/// <summary>A model in Ollama on the reader's other computer, through a private SSH tunnel that is opened when needed.</summary>
+public sealed class LaptopOllama : Helper
 {
     // NOTE: 5632 tokens is the largest context that keeps the 9B model wholly on the 8 GB GPU; more is about three times slower.
     const int ContextTokens = 5632,
-        ConnectSeconds = 12,
-        QuestionCheckMs = 300;
-
-    public static Qwen Shared { get; } = new();
+        ConnectSeconds = 12;
 
     readonly HttpClient http = new() { BaseAddress = new Uri($"http://127.0.0.1:{Store.Settings.LocalPort}"), Timeout = TimeSpan.FromMinutes(5) };
     readonly SemaphoreSlim connecting = new(1, 1);
     readonly List<Process> tunnels = [];
-    int questions;
+
+    public override string Id => "laptop";
+    public override string Name => "Ollama on the laptop";
+    public override string Privacy => "Stays between this PC and your laptop.";
+    public override bool IsLocal => true;
+    public override string Away => "Laptop off";
+    public override string UsualModel => "qwen3.5:9b";
 
     async Task<bool> Answers(CancellationToken stop)
     {
@@ -37,8 +40,11 @@ public sealed class Qwen : IDisposable
         }
     }
 
+    public override async Task<string?> Connect(CancellationToken stop) =>
+        await Reach(stop) ? null : $"The laptop \"{Store.Settings.Laptop}\" does not answer. Turn it on, or choose another helper in the settings.";
+
     /// <summary>Opens the tunnel, and starts Ollama on the laptop if the tunnel alone finds nobody.</summary>
-    public async Task<bool> Connect(CancellationToken stop)
+    async Task<bool> Reach(CancellationToken stop)
     {
         await connecting.WaitAsync(stop);
         try
@@ -117,20 +123,20 @@ public sealed class Qwen : IDisposable
         }
     }
 
-    public static JsonObject Says(string role, string text, byte[]? picture = null)
+    static JsonObject Says(Message m)
     {
-        var m = new JsonObject { ["role"] = role, ["content"] = text };
-        if (picture is not null)
-            m["images"] = new JsonArray(JsonValue.Create(Convert.ToBase64String(picture)));
-        return m;
+        var said = new JsonObject { ["role"] = m.Role, ["content"] = m.Text };
+        if (m.Picture is not null)
+            said["images"] = new JsonArray(JsonValue.Create(Convert.ToBase64String(m.Picture)));
+        return said;
     }
 
-    static StringContent Body(IEnumerable<JsonObject> messages, bool stream, int tokens, double temperature, JsonNode? format)
+    StringContent Body(IReadOnlyList<Message> talk, bool stream, int tokens, double temperature, JsonNode? shape)
     {
         var body = new JsonObject
         {
-            ["model"] = Store.Settings.Model,
-            ["messages"] = new JsonArray([.. messages]),
+            ["model"] = Model,
+            ["messages"] = new JsonArray([.. talk.Select(Says)]),
             ["stream"] = stream,
             ["think"] = false,
             ["keep_alive"] = "10m",
@@ -141,8 +147,8 @@ public sealed class Qwen : IDisposable
                 ["num_predict"] = tokens,
             },
         };
-        if (format is not null)
-            body["format"] = format;
+        if (shape is not null)
+            body["format"] = shape;
         return new(body.ToJsonString(), Encoding.UTF8, "application/json");
     }
 
@@ -154,16 +160,16 @@ public sealed class Qwen : IDisposable
         return json.RootElement.GetProperty("message").GetProperty("content").GetString() ?? "";
     }
 
-    public async Task<string> Ask(IEnumerable<JsonObject> messages, int tokens, CancellationToken stop, double temperature = 0, JsonNode? format = null)
+    public override async Task<string> Ask(IReadOnlyList<Message> talk, int tokens, CancellationToken stop, JsonObject? shape = null)
     {
-        using var body = Body(messages, false, tokens, temperature, format);
+        using var body = Body(talk, false, tokens, 0, shape);
         using var r = await http.PostAsync("/api/chat", body, stop);
         return Reply(await r.Content.ReadAsStringAsync(stop));
     }
 
-    public async IAsyncEnumerable<string> Stream(IEnumerable<JsonObject> messages, int tokens, [EnumeratorCancellation] CancellationToken stop)
+    public override async IAsyncEnumerable<string> Stream(IReadOnlyList<Message> talk, int tokens, [EnumeratorCancellation] CancellationToken stop)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/chat") { Content = Body(messages, true, tokens, 0.1, null) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/chat") { Content = Body(talk, true, tokens, 0.1, null) };
         using var r = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stop);
         using var reader = new StreamReader(await r.Content.ReadAsStreamAsync(stop));
         while (await reader.ReadLineAsync(stop) is { } line)
@@ -171,25 +177,7 @@ public sealed class Qwen : IDisposable
                 yield return Reply(line);
     }
 
-    /// <summary>Lets a question go before the page study, which keeps the GPU busy for hours.</summary>
-    public async Task First(Func<Task> question)
-    {
-        Interlocked.Increment(ref questions);
-        try
-        {
-            await question();
-        }
-        finally
-        {
-            Interlocked.Decrement(ref questions);
-        }
-    }
-
-    public async Task WaitForQuestions(CancellationToken stop)
-    {
-        while (Volatile.Read(ref questions) > 0)
-            await Task.Delay(QuestionCheckMs, stop);
-    }
+    public override void Reset() => CloseTunnels();
 
     void CloseTunnels()
     {
@@ -200,11 +188,5 @@ public sealed class Qwen : IDisposable
             t.Dispose();
         }
         tunnels.Clear();
-    }
-
-    public void Dispose()
-    {
-        CloseTunnels();
-        http.Dispose();
     }
 }

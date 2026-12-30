@@ -89,7 +89,9 @@ public sealed class Window : ICommands
         rail.Append(search);
         foreach (var (panel, icon, tip) in Panels)
             rail.Append(tabs[panel] = Parts.Icon(icon, tip, () => TogglePanel(panel)));
-        (theme.Vexpand, theme.Valign) = (true, Gtk.Align.End);
+        var settings = Parts.Icon("settings", "Settings (Ctrl+,)", ShowSettings);
+        (settings.Vexpand, settings.Valign) = (true, Gtk.Align.End);
+        rail.Append(settings);
         rail.Append(theme);
 
         var over = Parts.Down(10, ask.Widget, strip.Widget);
@@ -457,7 +459,7 @@ public sealed class Window : ICommands
     async Task IndexAgain(Book book)
     {
         const string Body =
-            "Reading the text again takes seconds, or some minutes for a scanned book. Having Qwen look at every page again takes much longer, and replaces its tips and picture notes.";
+            "Reading the text again takes seconds, or some minutes for a scanned book. Studying the pictures of every page again takes hours, and replaces the tips and picture notes.";
         var answer = await Dialogs.Choose(frame, "Index again", Body, null, "text", ("pictures", "Text and pictures"), ("text", "Only text"));
         if (answer == Dialogs.Cancel || await Dialogs.Open(frame, book.Path) is not { } open)
             return;
@@ -466,6 +468,8 @@ public sealed class Window : ICommands
     }
 
     public void ShowKeys() => keys.ShowList();
+
+    void ShowSettings() => new SettingsDialog().Show(frame);
 
     public void FullScreen()
     {
@@ -590,6 +594,7 @@ public sealed class Window : ICommands
             new("File", "Print", ["<Control>p"], Print, WhileTyping: true),
             new("File", "New window", ["<Control>n"], () => App.NewWindow().Present(), WhileTyping: true),
             new("File", "Close", ["<Control>w"], frame.Close, WhileTyping: true),
+            new("File", "Settings", ["<Control>comma"], ShowSettings, WhileTyping: true),
             new("File", "Keyboard shortcuts", ["F1"], ShowKeys, WhileTyping: true),
             new("File", "Close a panel or stop a tool", ["Escape"], Escape, WhileTyping: true),
         ];

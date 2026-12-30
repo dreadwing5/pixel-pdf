@@ -577,7 +577,7 @@ public sealed partial class Viewer
         glass.QueueDraw();
     }
 
-    /// <summary>A picture of a page, or of part of it, for Qwen.</summary>
+    /// <summary>A picture of a page, or of part of it, for a model to look at.</summary>
     public static async Task<byte[]> Picture(Document from, int n, Area? part, double pixelsWanted)
     {
         const double MostScale = 4;

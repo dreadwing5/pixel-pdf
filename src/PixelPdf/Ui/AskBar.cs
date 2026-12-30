@@ -4,7 +4,7 @@ using PixelPdf.Books;
 namespace PixelPdf.Ui;
 
 /// <summary>
-/// The see-through bar over the page. Typing finds words at once; Enter goes to the next place, or asks Qwen when the words are a question.
+/// The see-through bar over the page. Typing finds words at once; Enter goes to the next place, or asks when the words are a question.
 /// It stays one line high until there is an answer or the list of places is opened.
 /// </summary>
 sealed class AskBar
@@ -59,7 +59,7 @@ sealed class AskBar
             count,
             up,
             down,
-            Parts.Icon("ask", "Ask Qwen (Ctrl+Enter)", Ask),
+            Parts.Icon("ask", "Ask (Ctrl+Enter)", Ask),
             Parts.Icon("close", "Close (Esc)", Close)
         );
         line.GetFirstChild()!.MarginStart = 8;
@@ -140,7 +140,7 @@ sealed class AskBar
         return true;
     }
 
-    /// <summary>Whether words are meant for Qwen and not for finding: a question, or several words that stand nowhere in the book.</summary>
+    /// <summary>Whether words are to be asked and not to be found: a question, or several words that stand nowhere in the book.</summary>
     public static bool IsQuestion(string words, int places)
     {
         var all = words.Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);

@@ -18,11 +18,7 @@ There are much better PDF readers out there, so try them too. This one is purely
 
 Fuck Windows, let's open source everything.
 
-<a href="https://tenor.com/view/space-force-microsoft-microsoft-update-update-fuck-gif-24955862"><img src="https://media1.tenor.com/m/-aZGk99QVM8AAAAC/space-force-microsoft.gif" width="420" alt="John Malkovich in Space Force, shouting at a Windows update: Fuck Microsoft!"></a>
-
 Congratulations, you are being open sourced.
-
-<a href="https://tenor.com/view/rogue-one-k2so-please-do-not-resist-dont-resist-star-wars-gif-22411289"><img src="https://media1.tenor.com/m/ugCW15BSaooAAAAC/rogue-one-k2so.gif" width="420" alt="The droid K-2SO in Rogue One: Please do not resist."></a>
 
 ## What it does
 
@@ -69,10 +65,6 @@ To build it yourself, see [docs/development.md](docs/development.md).
 ## Made with AI
 
 The whole thing was made with Claude Opus 5.6. I'm not taking any credit for it, this was just my idea. I asked for C# because that's my main language, so I hope you don't mind.
-
-Me, trying to get this done:
-
-<a href="https://tenor.com/view/xqc-claude-faster-whiplash-gemini-gif-17858988130879537003"><img src="https://media1.tenor.com/m/99ffFYT9_2sAAAAC/xqc-claude.gif" width="420" alt="xQc as the teacher in Whiplash, shouting at the drummer to go faster"></a>
 
 It is tested, but I haven't read all the code yet. I will once I get some time, and until then you might know more about it than I do. If anything is wrong with it, I take full responsibility.
 

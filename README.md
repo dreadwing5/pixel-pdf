@@ -18,8 +18,6 @@ There are much better PDF readers out there, so try them too. This one is purely
 
 Fuck Windows, let's open source everything.
 
-<a href="https://tenor.com/view/space-force-microsoft-microsoft-update-update-fuck-gif-24955862"><img src="https://media1.tenor.com/m/-aZGk99QVM8AAAAC/space-force-microsoft.gif" width="420" alt="John Malkovich in Space Force, shouting at a Windows update: Fuck Microsoft!"></a>
-
 Congratulations, you are being open sourced.
 
 <a href="https://tenor.com/view/rogue-one-k2so-please-do-not-resist-dont-resist-star-wars-gif-22411289"><img src="https://media1.tenor.com/m/ugCW15BSaooAAAAC/rogue-one-k2so.gif" width="420" alt="The droid K-2SO in Rogue One: Please do not resist."></a>

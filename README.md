@@ -20,8 +20,6 @@ Fuck Windows, let's open source everything.
 
 Congratulations, you are being open sourced.
 
-<a href="https://tenor.com/view/rogue-one-k2so-please-do-not-resist-dont-resist-star-wars-gif-22411289"><img src="https://media1.tenor.com/m/ugCW15BSaooAAAAC/rogue-one-k2so.gif" width="420" alt="The droid K-2SO in Rogue One: Please do not resist."></a>
-
 ## What it does
 
 **Ask for the answer.** Draw a box around an exercise and ask "What is the answer for this?". It looks in the answer key at the back of the book and tells you what is printed there, with the page.
@@ -67,10 +65,6 @@ To build it yourself, see [docs/development.md](docs/development.md).
 ## Made with AI
 
 The whole thing was made with Claude Opus 5.6. I'm not taking any credit for it, this was just my idea. I asked for C# because that's my main language, so I hope you don't mind.
-
-Me, trying to get this done:
-
-<a href="https://tenor.com/view/xqc-claude-faster-whiplash-gemini-gif-17858988130879537003"><img src="https://media1.tenor.com/m/99ffFYT9_2sAAAAC/xqc-claude.gif" width="420" alt="xQc as the teacher in Whiplash, shouting at the drummer to go faster"></a>
 
 It is tested, but I haven't read all the code yet. I will once I get some time, and until then you might know more about it than I do. If anything is wrong with it, I take full responsibility.
 

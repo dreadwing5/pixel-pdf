@@ -17,7 +17,7 @@ You need the .NET 10 SDK with Native AOT (`dotnet-sdk-aot-10.0` on Ubuntu), GTK 
 ./install.sh --remove   # takes the program away, keeps your books' progress
 ```
 
-It adds Pixel PDF to the app menu and to "Open with", and `pixel-pdf file.pdf` to the terminal. Your default PDF app stays as it is.
+It adds Pixel PDF to the app menu and to "Open with", and `pixel-pdf file.pdf` to the terminal. Your default PDF app stays as it is; to change it, run `xdg-mime default dev.dreadwing5.PixelPdf.desktop application/pdf`.
 
 ## Use it
 

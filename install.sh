@@ -31,8 +31,8 @@ mv "$program.new" "$program"
 
 mkdir -p "$(dirname "$command")" "$(dirname "$entry")" "$(dirname "$icon")"
 ln -sf "$program/pixel-pdf" "$command"
-# NOTE: the full path, because the desktop does not always look in ~/.local/bin.
-sed "s|^Exec=pixel-pdf|Exec=\"$command\"|" "$here/install/$id.desktop" > "$entry"
+# NOTE: the full path, because the desktop does not always look in ~/.local/bin. No quotes: xdg-open cannot read them.
+sed "s|^Exec=pixel-pdf|Exec=$command|" "$here/install/$id.desktop" > "$entry"
 cp "$here/install/$id.svg" "$icon"
 refresh
 echo "Pixel PDF is installed: $(du -sh "$program" | cut -f1). Start it from the app menu, or with: pixel-pdf file.pdf"

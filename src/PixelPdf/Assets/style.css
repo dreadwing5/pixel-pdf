@@ -1,0 +1,92 @@
+window.pixel { background: @paper; color: @ink; font-size: 16px; }
+.serif { font-family: Gelasio, Georgia, serif; font-weight: 500; }
+.title { font-family: Gelasio, Georgia, serif; font-size: 22px; font-weight: 500; }
+.section { font-family: Gelasio, Georgia, serif; font-size: 18px; font-weight: 500; }
+.quoted { font-family: Gelasio, Georgia, serif; font-style: italic; color: @mid; }
+.quiet { color: @mid; }
+.small { font-size: 14px; }
+.accent { color: @bar; font-weight: 600; }
+.strong { font-weight: 600; }
+.huge { font-family: Gelasio, Georgia, serif; font-size: 34px; }
+label link, label > link { color: @bar; text-decoration: none; }
+label link:hover, label > link:hover { color: @ink; }
+
+button.icon, menubutton.icon > button { min-width: 44px; min-height: 44px; padding: 0; border-radius: 9px; background: none; box-shadow: none; border: none; color: @ink; }
+button.icon > image, menubutton.icon > button > image, menubutton.icon image { -gtk-icon-size: 24px; }
+button.icon:hover, menubutton.icon > button:hover, menubutton.icon > button:checked { background: @chip; color: @bar; }
+button.icon.on { background: @chip; color: @bar; }
+button.icon:disabled { color: alpha(@mid, .5); background: none; }
+button.icon:focus-visible, button.line:focus-visible, button.plain:focus-visible, button.cover:focus-visible { outline: 2px solid @bar; outline-offset: 2px; }
+.rail { padding: 8px 6px; }
+.panel { padding: 16px 0 0 0; }
+.panel.solid { background: @paper; }
+overlay-split-view, .sidebar-pane, .content-pane { background: none; border: none; box-shadow: none; }
+.panel .head { margin: 0 20px 8px 8px; }
+
+.bar { min-height: 56px; padding: 0 8px; background: @paper; }
+.bar.clear { background: none; }
+entry.page { min-width: 44px; min-height: 32px; padding: 0; border-radius: 4px; background: @chip; color: @ink; box-shadow: none; outline: none; border: none; }
+button.percent { min-height: 32px; padding: 0 10px; border-radius: 9px; background: none; box-shadow: none; color: @mid; font-size: 14px; font-weight: 600; }
+menubutton.percent > button { min-height: 32px; padding: 0 10px; border-radius: 9px; background: none; box-shadow: none; color: @mid; font-size: 14px; font-weight: 600; }
+menubutton.percent > button:hover, menubutton.percent > button:checked { background: @chip; color: @bar; }
+windowcontrols > button { color: @mid; }
+
+.desk { background: @chip; }
+.paper { background: white; }
+
+popover.menu { background: none; }
+popover.menu > contents { background: @paper; color: @ink; border: 2px solid @line; border-radius: 4px; box-shadow: 4px 4px 0 @line; padding: 4px; margin: 6px; }
+button.line { min-height: 40px; padding: 0 12px; border-radius: 2px; background: none; box-shadow: none; border: none; color: @ink; font-weight: 400; }
+button.line:hover { background: @chip; }
+button.line image { -gtk-icon-size: 24px; }
+button.line.on image:first-child { color: @bar; }
+button.plain { min-height: 0; padding: 4px 0; background: none; box-shadow: none; border: none; color: @bar; font-weight: 400; }
+button.plain:hover { color: @ink; }
+.stats { padding: 12px 14px; }
+
+.float { background: @paper; color: @ink; border: 2px solid @line; border-radius: 4px; box-shadow: 4px 4px 0 @line; }
+.strip { padding: 2px; }
+.strip button.icon { min-width: 36px; }
+button.colour > box { min-width: 18px; min-height: 18px; }
+button.stroke > box { min-width: 16px; background: @ink; }
+button.stroke.on > box { background: @bar; }
+
+.glass { background: alpha(@paper, .88); color: @ink; border: 2px solid alpha(@ink, .14); border-radius: 9px; box-shadow: 0 6px 24px alpha(black, .20); padding: 2px 4px; }
+.glass entry, .card entry { min-height: 44px; padding: 0 6px; background: none; box-shadow: none; outline: none; border: none; color: @ink; font-size: 16px; }
+.glass button.icon { min-width: 36px; min-height: 36px; }
+.glass button.icon:hover { background: alpha(@ink, .08); }
+.glass .count { min-height: 32px; padding: 0 8px; border-radius: 6px; background: none; box-shadow: none; color: @mid; font-size: 14px; font-weight: 400; }
+.glass .count:hover { background: alpha(@ink, .08); color: @bar; }
+.glass .below { border-top: 2px solid alpha(@ink, .10); padding: 8px 8px 8px 8px; }
+.card { padding: 12px 14px; }
+.card .asking { border-bottom: 2px solid @line; }
+.card .asking:focus-within { border-color: @bar; }
+entry > text > placeholder, entry placeholder { color: @mid; }
+
+textview.typing { outline: 1px dashed @bar; outline-offset: 2px; }
+textview.comment, textview.comment text { background: none; color: @ink; font-family: Excalifont; font-size: 18px; }
+.number { min-width: 22px; min-height: 22px; padding: 0 3px; background: @bar; color: @paper; font-size: 13px; font-weight: 600; border-radius: 4px; }
+
+scrolledwindow.list, scrolledwindow.list > viewport, listview, gridview { background: none; }
+listview > row { padding: 0; margin: 0 12px 0 0; border-radius: 9px; background: none; }
+listview > row.activatable:hover { background: @chip; }
+listview > row .item { padding: 9px 8px; }
+gridview > child { padding: 6px; border-radius: 9px; background: none; }
+gridview > child.activatable:hover { background: @chip; }
+.thumb { background: white; }
+.here .thumb { outline: 3px solid @bar; outline-offset: 2px; }
+.here label { color: @bar; }
+
+button.filter { min-height: 0; padding: 2px 0; background: none; box-shadow: none; border: none; border-radius: 0; color: @mid; font-size: 14px; font-weight: 400; border-bottom: 2px solid transparent; }
+button.filter.on { color: @ink; font-weight: 600; border-color: @bar; }
+
+.banner { border-radius: 16px; }
+button.cover { padding: 0; margin: 4px; min-width: 0; min-height: 0; border: none; border-radius: 0; background: @chip; box-shadow: 0 -4px @ink, 0 4px @ink, -4px 0 @ink, 4px 0 @ink; transition: none; }
+button.cover:hover, button.cover:focus-visible { margin: 0 4px 8px 4px; }
+button.add { min-width: 132px; min-height: 186px; margin: 4px; padding: 0; background: @chip; color: @mid; border-radius: 9px; box-shadow: none; border: none; }
+button.add:hover { color: @bar; background: @line; }
+button.add image { -gtk-icon-size: 24px; }
+.shelf button.icon, .shelf menubutton.icon > button { min-width: 32px; min-height: 32px; }
+
+progressbar > trough { min-height: 6px; border-radius: 0; background: @line; }
+progressbar > trough > progress { min-height: 6px; border-radius: 0; background: @bar; }

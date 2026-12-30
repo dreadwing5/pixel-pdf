@@ -21,8 +21,8 @@ public enum Stage
 /// </summary>
 public sealed class Session
 {
-    const double CoverPixels = 264 * 374,
-        StudyPixels = 1_000_000,
+    const int CoverWide = 264;
+    const double StudyPixels = 1_000_000,
         QuestionPixels = 1_400_000;
 
     readonly Student student;
@@ -66,7 +66,6 @@ public sealed class Session
             _ => Problem,
         };
 
-    public double StudiedShare => (double)student.Done / Doc.Count;
     public bool Busy => Stage is Stage.Reading or Stage.Studying;
 
     /// <summary>Prepares the book in the background, after stopping an earlier try.</summary>
@@ -134,7 +133,8 @@ public sealed class Session
 
     async Task MakeCover()
     {
-        var png = await Viewer.Picture(Doc, 0, null, CoverPixels);
+        var tall = (int)Math.Clamp(CoverWide * Doc.Sizes[0].H / Doc.Sizes[0].W, 1, CoverWide * 3);
+        var png = Parts.Png(await Doc.DrawSmall(Rank.Now, 0, CoverWide, tall, true, default), CoverWide, tall);
         Directory.CreateDirectory(Path.GetDirectoryName(Store.Cover(Doc.Key))!);
         await File.WriteAllBytesAsync(Store.Cover(Doc.Key), png);
     }

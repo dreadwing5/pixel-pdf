@@ -9,15 +9,14 @@ sealed class ShelfView
 {
     const int Column = 804,
         CoverWide = 132,
-        BannerScale = 4,
-        RoughColumns = 10;
+        BannerScale = 4;
     const uint RefreshMs = 400;
 
-    /// <summary>A book on the shelf. Its cover starts in big pixels that sharpen while it is studied.</summary>
+    /// <summary>A book on the shelf. Its cover shows once it is drawn.</summary>
     sealed class Card(string id, Book book, Gtk.Picture cover, Gtk.Label status)
     {
         public string Id => id;
-        int columns;
+        bool drawn;
 
         public void Refresh()
         {
@@ -29,17 +28,10 @@ sealed class ShelfView
                 : $"{percent} read"
             );
             var file = Store.Cover(book.Content);
-            if (!File.Exists(file))
+            if (drawn || !File.Exists(file))
                 return;
-            using var whole = GdkPixbuf.Pixbuf.NewFromFile(file)!;
-            var wanted = session is { Busy: true } ? (int)(RoughColumns + (whole.Width / 2 - RoughColumns) * session.StudiedShare) : whole.Width;
-            if (wanted == columns)
-                return;
-            columns = wanted;
-            var tall = Math.Max(1, wanted * whole.Height / whole.Width);
-            using var small = whole.ScaleSimple(wanted, tall, GdkPixbuf.InterpType.Bilinear)!;
-            using var shown = small.ScaleSimple(whole.Width, whole.Height, GdkPixbuf.InterpType.Nearest)!;
-            cover.SetPaintable(Gdk.Texture.NewForPixbuf(shown));
+            cover.SetPaintable(Gdk.Texture.NewFromFilename(file));
+            drawn = true;
         }
     }
 

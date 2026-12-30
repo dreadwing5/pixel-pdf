@@ -352,13 +352,14 @@ sealed class Side
         // NOTE: a page that is scrolled past before its turn is not drawn at all.
         var stop = new CancellationTokenSource();
         picture.OnUnrealize += (_, _) => stop.Cancel();
-        var scale = picture.GetScaleFactor();
+        // NOTE: twice the size on every screen. One at 100% halves it cleanly, and a scaled one, or another the window moves to, stays sharp.
+        const int Dots = 2;
         Parts.Go(
             async () =>
             {
-                var pixels = await doc.Draw(Rank.Small, page, ThumbWide * scale, tall * scale, 0, true, (0, 0, ThumbWide * scale, tall * scale), stop.Token);
+                var pixels = await doc.DrawSmall(Rank.Small, page, ThumbWide * Dots, tall * Dots, true, stop.Token);
                 if (!stop.IsCancellationRequested)
-                    picture.SetPaintable(Parts.Texture(pixels, ThumbWide * scale, tall * scale));
+                    picture.SetPaintable(Parts.Texture(pixels, ThumbWide * Dots, tall * Dots));
             },
             _ => { }
         );

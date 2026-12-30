@@ -180,6 +180,34 @@ public sealed class Document
     public Task<byte[]> Draw(Rank rank, int n, int width, int height, int turn, bool marks, (int X, int Y, int W, int H) part, CancellationToken stop) =>
         Engine.Run(rank, () => Paint(n, width, height, turn, marks, part), stop);
 
+    /// <summary>
+    /// Draws a whole page small. Printed letters are thinner than a dot at that size, so it is drawn larger first, and each dot is
+    /// the average of the ones it stands for.
+    /// </summary>
+    public async Task<byte[]> DrawSmall(Rank rank, int n, int width, int height, bool marks, CancellationToken stop)
+    {
+        const int Finer = 3;
+        var row = width * Finer;
+        var large = await Draw(rank, n, row, height * Finer, 0, marks, (0, 0, row, height * Finer), stop);
+        return await Task.Run(
+            () =>
+            {
+                var small = new byte[width * height * 4];
+                for (var at = 0; at < small.Length; at++)
+                {
+                    var from = (at / 4 / width * row + at / 4 % width) * Finer * 4 + at % 4;
+                    var sum = 0;
+                    for (var y = 0; y < Finer; y++)
+                    for (var x = 0; x < Finer; x++)
+                        sum += large[from + (y * row + x) * 4];
+                    small[at] = (byte)(sum / (Finer * Finer));
+                }
+                return small;
+            },
+            stop
+        );
+    }
+
     unsafe byte[] Paint(int n, int width, int height, int turn, bool marks, (int X, int Y, int W, int H) part)
     {
         if (closed)

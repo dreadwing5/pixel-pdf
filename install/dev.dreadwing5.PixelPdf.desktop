@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Pixel PDF
+GenericName=PDF reader
+Comment=Read, annotate and ask about PDFs
+Exec=pixel-pdf %F
+Icon=dev.dreadwing5.PixelPdf
+Categories=Office;Viewer;
+MimeType=application/pdf;
+Keywords=book;reader;annotate;
+StartupWMClass=dev.dreadwing5.PixelPdf
+StartupNotify=true

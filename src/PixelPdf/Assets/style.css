@@ -15,6 +15,7 @@ button.icon, menubutton.icon > button { min-width: 44px; min-height: 44px; paddi
 button.icon > image, menubutton.icon > button > image, menubutton.icon image { -gtk-icon-size: 24px; }
 button.icon:hover, menubutton.icon > button:hover, menubutton.icon > button:checked { background: @chip; color: @bar; }
 button.icon.on { background: @chip; color: @bar; }
+button.icon.closed { color: @bar; box-shadow: inset 3px 0 0 @bar; border-radius: 0; }
 button.icon:disabled { color: alpha(@mid, .5); background: none; }
 button.icon:focus-visible, button.line:focus-visible, button.plain:focus-visible, button.cover:focus-visible { outline: 2px solid @bar; outline-offset: 2px; }
 .rail { padding: 8px 6px; }

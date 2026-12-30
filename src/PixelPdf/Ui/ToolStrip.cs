@@ -2,15 +2,19 @@ using PixelPdf.Data;
 
 namespace PixelPdf.Ui;
 
-/// <summary>The colours, sizes and fonts of the tool in hand, with undo and redo.</summary>
+/// <summary>The colours, sizes and fonts of the tool in hand, with undo and redo. It goes away when it is not used and comes back with a click on the tool.</summary>
 sealed class ToolStrip
 {
     const double ThickestSample = 10;
+    const uint StayMs = 4000;
 
     readonly Viewer viewer;
     readonly Gtk.Box options = Parts.Across(0);
     readonly Gtk.Button undo,
         redo;
+
+    uint leaving;
+    bool pointedAt;
 
     public Gtk.Box Widget { get; }
 
@@ -23,9 +27,34 @@ sealed class ToolStrip
         Widget.AddCssClass("float");
         Widget.AddCssClass("strip");
         Widget.Halign = Gtk.Align.Center;
+        var motion = Gtk.EventControllerMotion.New();
+        motion.OnEnter += (_, _) => Point(true);
+        motion.OnLeave += (_, _) => Point(false);
+        Widget.AddController(motion);
         viewer.ToolChanged += Refresh;
         viewer.Edited += RefreshUndo;
         Refresh();
+    }
+
+    void Point(bool on)
+    {
+        pointedAt = on;
+        Stay();
+    }
+
+    /// <summary>Starts the time after which it goes away, if the reader wants that.</summary>
+    void Stay()
+    {
+        if (leaving != 0)
+            GLib.Functions.SourceRemove(leaving);
+        leaving = 0;
+        if (!Widget.Visible || pointedAt || !Store.Settings.HideTools)
+            return;
+        leaving = Parts.Later(StayMs, () =>
+        {
+            leaving = 0;
+            Widget.Visible = false;
+        });
     }
 
     void Refresh()
@@ -53,6 +82,9 @@ sealed class ToolStrip
                 break;
         }
         RefreshUndo();
+        if (!Widget.Visible)
+            pointedAt = false;
+        Stay();
     }
 
     void RefreshUndo() => (undo.Sensitive, redo.Sensitive) = (viewer.CanUndo, viewer.CanRedo);

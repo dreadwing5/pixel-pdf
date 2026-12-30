@@ -31,6 +31,9 @@ public sealed class Settings
     public double TextSize { get; set; } = 12;
     public string TextFont { get; set; } = "hand";
     public bool Sidebar { get; set; }
+
+    /// <summary>Whether the colours and sizes of a tool go away when they are not used.</summary>
+    public bool HideTools { get; set; } = true;
     public int Width { get; set; } = 1280;
     public int Height { get; set; } = 900;
     public bool Maximized { get; set; }

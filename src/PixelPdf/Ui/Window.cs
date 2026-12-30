@@ -499,7 +499,11 @@ public sealed class Window : ICommands
     void ShowTabs()
     {
         foreach (var (panel, button) in tabs)
+        {
             button.Look("on", split.ShowSidebar && panel == side.Showing);
+            // NOTE: a closed panel leaves a mark on its button, so the reader knows what comes back with it.
+            button.Look("closed", !split.ShowSidebar && panel == side.Showing);
+        }
     }
 
     void ShowTheme() => theme.SetChild(Parts.Picture(Theme.Now.Dark ? "moon" : "sun"));

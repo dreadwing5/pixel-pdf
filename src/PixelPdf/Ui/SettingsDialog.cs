@@ -5,7 +5,7 @@ using PixelPdf.Data;
 
 namespace PixelPdf.Ui;
 
-/// <summary>Where the reader chooses who answers questions. Every change counts at once and is kept when the window closes.</summary>
+/// <summary>Where the reader chooses who answers questions and how the tools behave. Every change counts at once and is kept when the window closes.</summary>
 sealed class SettingsDialog
 {
     const int Wide = 480,
@@ -43,6 +43,14 @@ sealed class SettingsDialog
         fields.SetSizeRequest(-1, TallestFields);
         all.Append(fields);
         ShowFields();
+        var hide = Gtk.CheckButton.NewWithLabel("Hide colours and sizes when not in use");
+        hide.Active = Store.Settings.HideTools;
+        hide.OnToggled += (_, _) => Store.Settings.HideTools = hide.Active;
+        var tools = Parts.Words("Drawing and typing", "section");
+        tools.MarginTop = 14;
+        all.Append(tools);
+        all.Append(hide);
+        all.Append(Parts.Wrapped("Click the tool again to bring them back.", "quiet", "small"));
 
         var bar = Adw.HeaderBar.New();
         bar.TitleWidget = Parts.Words("Settings", "strong");

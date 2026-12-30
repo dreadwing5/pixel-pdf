@@ -2,6 +2,16 @@
 
 What was chosen, why, what it costs, and when to look at it again. Newest first.
 
+## 2026-12-30: Typed text moves, and the tools step aside
+
+**Decision.** Finished text can be dragged, also to another page. While it is typed or dragged, the page is drawn without it and it is painted on top. The strip of colours and sizes hides after four seconds without use, and a setting keeps it open. A closed sidebar still marks its panel.
+
+**Why.** The owner could not move text, saw it doubled while editing and saw cleared text linger. The strip was "staying in the screen forever".
+
+**Trade-off.** Only typed text can be dragged, not drawings. A hidden strip takes one more click to change the colour.
+
+**Revisit when** drawings should move too.
+
 ## 2026-12-30: "The answer" comes from the answer key
 
 **Decision.** A question for the answer to an exercise finds the exercise in the book's key and has the model repeat what is printed there. When checking the reader's own answers, only what was typed or marked is judged. For handwriting the app says that it cannot read it, and shows the key.
